@@ -9,7 +9,7 @@
     "dev:client": "vite client --port 5173 --host",
     "build": "vite build client",
     "start": "NODE_ENV=production node server/index.js",
-    "test": "node --test tests/simulation.test.js tests/multiplayer.test.js"
+    "test": "node --test tests/simulation.test.js tests/levels.test.js tests/multiplayer.test.js"
   },
   "dependencies": {
     "@discord/embedded-app-sdk": "^2.5.0",

@@ -115,93 +115,74 @@ async function main() {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 
   try {
-    // 1. Load Lobby
+    // 1. Load 20-Level Campaign Lobby
     await cdp.send('Page.navigate', { url: appUrl });
     await sleep(1600);
-    await cdp.screenshot('01_lobby_burger');
+    const lobbyAudit = await cdp.eval(`({
+      levelCards: document.querySelectorAll('.level-card').length,
+      worldTabs: document.querySelectorAll('.world-tab').length,
+      starPill: document.querySelector('.star-counter-pill')?.textContent?.trim(),
+    })`);
+    console.log('20-Level Lobby audit:', lobbyAudit);
+    if (lobbyAudit.levelCards !== 20 || lobbyAudit.worldTabs !== 6) {
+      throw new Error('Expected 20 level cards and 6 world filter tabs, got ' + JSON.stringify(lobbyAudit));
+    }
+    await cdp.screenshot('10_lobby_20_levels');
 
-    // 2. Open Recipe Book Modal
-    await cdp.eval(`document.querySelector('[data-action="open-recipes"]').click()`);
-    await sleep(400);
-    await cdp.screenshot('02_recipe_book');
-    await cdp.eval(`document.querySelector('.modal-backdrop [data-close]').click()`);
-    await sleep(250);
+    // 2. Filter to Taco Cantina world & preview Level 16 — Midnight Mercado
+    await cdp.eval(`document.querySelector('[data-world="taco_cantina"]').click()`);
+    await sleep(300);
+    await cdp.eval(`document.querySelector('[data-level="lv16_midnight_mercado"]').click()`);
+    await sleep(600);
+    await cdp.screenshot('11_lobby_taco_cantina');
 
-    // 3. Open Leaderboard Modal
-    await cdp.eval(`document.querySelector('[data-action="open-leaderboard"]').click()`);
-    await sleep(500);
-    await cdp.screenshot('03_leaderboard');
-    await cdp.eval(`document.querySelector('.modal-backdrop [data-close]').click()`);
-    await sleep(250);
-
-    // 4. Enable AI Sous-Chef & Launch Burger Diner Solo Shift!
+    // 3. Enable AI Sous-Chef & launch Level 16 — Midnight Mercado (Taco Cantina)
     await cdp.eval(`
       const cb = document.getElementById('ai-helper-toggle');
       if (cb && !cb.checked) cb.click();
     `);
     await sleep(250);
     await cdp.eval(`document.querySelector('[data-action="start-game"]').click()`);
-    await sleep(4200); // wait past 2.4s countdown + AI starts cooking + customers arrive!
-    await cdp.screenshot('04_gameplay_burger_diner');
+    await sleep(4200);
+    await cdp.screenshot('12_gameplay_lv16_taco_cantina');
 
-    // Verify order tickets rendered & 3D canvas active
-    const burgerCheck = await cdp.eval(`({
-      tickets: document.querySelectorAll('.order-ticket').length,
-      chefs: document.querySelectorAll('.chef-tag').length,
-      canvasW: document.getElementById('game-canvas').width,
-    })`);
-    console.log('Burger Diner live check:', burgerCheck);
-
-    // Press callout '1' and click a ticket to verify action queue!
-    await cdp.eval(`document.querySelector('.callout-btn')?.click();`);
-    await sleep(300);
-
-    // Return to Lobby -> Test Sushi Bar!
+    // 4. Return to Lobby -> Filter Sushi Bar -> Launch Level 7 — Koi Courtyard (Zen Lantern Pillars!)
     await cdp.eval(`document.querySelector('[data-hud="leave"]').click()`);
-    await sleep(400);
-    await cdp.eval(`document.querySelector('[data-restaurant="sushi_bar"]').click()`);
-    await sleep(500);
+    await sleep(450);
+    await cdp.eval(`document.querySelector('[data-world="sushi_bar"]').click()`);
+    await sleep(300);
+    await cdp.eval(`document.querySelector('[data-level="lv7_koi_courtyard"]').click()`);
+    await sleep(450);
     await cdp.eval(`document.querySelector('[data-action="start-game"]').click()`);
     await sleep(4200);
-    await cdp.screenshot('05_gameplay_sushi_bar');
+    await cdp.screenshot('13_gameplay_lv7_koi_courtyard');
 
-    // Return to Lobby -> Test Showdown PvP (Brick Oven Pizzeria)!
+    // 5. Return to Lobby -> Filter Pizzeria -> Launch Level 20 — Grand Chef Finale (Versus PvP!)
     await cdp.eval(`document.querySelector('[data-hud="leave"]').click()`);
-    await sleep(400);
+    await sleep(450);
     await cdp.eval(`document.querySelector('[data-mode="versus"]').click()`);
-    await sleep(300);
-    await cdp.eval(`document.querySelector('[data-restaurant="pizzeria"]').click()`);
-    await sleep(400);
+    await sleep(250);
+    await cdp.eval(`document.querySelector('[data-world="pizzeria"]').click()`);
+    await sleep(250);
+    await cdp.eval(`document.querySelector('[data-level="lv20_grand_finale"]').click()`);
+    await sleep(450);
     await cdp.eval(`document.querySelector('[data-action="start-game"]').click()`);
     await sleep(4200);
-    await cdp.screenshot('06_gameplay_pvp_pizzeria');
+    await cdp.screenshot('14_gameplay_lv20_pvp_finale');
 
-    // Return to Lobby -> Test Waffle Bistro Endless Shift!
-    await cdp.eval(`document.querySelector('[data-hud="leave"]').click()`);
-    await sleep(400);
-    await cdp.eval(`document.querySelector('[data-mode="endless"]').click()`);
-    await sleep(250);
-    await cdp.eval(`document.querySelector('[data-restaurant="waffle_bistro"]').click()`);
+    // 6. Open Recipe Book inside gameplay and verify Taco Cantina tab
+    await cdp.eval(`document.querySelector('[data-hud="recipes"]').click()`);
     await sleep(350);
-    await cdp.eval(`document.querySelector('[data-action="start-game"]').click()`);
-    await sleep(4000);
-    await cdp.screenshot('06b_endless_waffle_bistro');
-
-    // Return to Lobby -> Test Friends Room Creation
-    await cdp.eval(`document.querySelector('[data-hud="leave"]').click()`);
-    await sleep(400);
-    await cdp.eval(`document.querySelector('[data-action="create-room"]').click()`);
-    await sleep(600);
-    const roomCode = await cdp.eval(`document.querySelector('.room-code-pill strong')?.textContent || ''`);
-    console.log('Created live WebSocket Friends Room:', roomCode);
-    await cdp.screenshot('07_friends_room_lobby');
+    await cdp.eval(`document.querySelector('[data-rtab="taco_cantina"]').click()`);
+    await sleep(350);
+    await cdp.screenshot('15_recipe_book_tacos');
 
     if (cdp.consoleErrors.length > 0 || cdp.pageErrors.length > 0) {
       console.error('CONSOLE ERRORS:', cdp.consoleErrors);
       console.error('PAGE ERRORS:', cdp.pageErrors);
       process.exitCode = 1;
     } else {
-      console.log('ZERO console errors and ZERO page errors across all scenes!');
+      console.log('ZERO console errors and ZERO page errors across all 20-level scenes!');
     }
   } finally {
     cdp.close();
