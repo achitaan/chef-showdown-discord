@@ -153,6 +153,30 @@ export const LEVELS = [
       },
     },
   },
+
+  // === WORLD 2: SUSHI BAR (Levels 5–8) ===
+  {
+    id: 'lv5_bamboo_counter',
+    number: 5,
+    worldIndex: 2,
+    restaurantId: 'sushi_bar',
+    name: 'Bamboo Counter',
+    mapTag: 'Open Izakaya',
+    description: 'Airy izakaya prep pods for fresh salmon nigiri, tuna nigiri, and hot matcha tea.',
+    menuItems: ['salmon_nigiri', 'tuna_nigiri', 'matcha_tea'],
+    starThresholds: [380, 700, 1050],
+    spawnPace: 1.12,
+    vipChance: 0.08,
+    rushHourAt: 35,
+    floorTint: { floorA: '#f0e2ca', floorB: '#e2cea9' },
+    layout: {
+      interiorStations: [
+        { x: 3, y: 3, type: 'counter' },
+        { x: 5, y: 3, type: 'chopping_board' },
+        { x: 7, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
