@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chef Showdown — Co-op &amp; Versus Kitchen Rush for Discord</title>
+  <meta name="description" content="Chef Showdown — Fast-paced 3D multiplayer cooking game built as a Discord Activity and browser kitchen showdown. Play solo, co-op, endless shift, or versus with friends!" />
+  <link rel="stylesheet" href="/src/styles/main.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Chef Showdown 3D Kitchen"></canvas>
+    <div id="world-overlay" aria-hidden="true"></div>
+    <div id="cheer-layer" aria-hidden="true"></div>
+    <div id="hud-root"></div>
+    <div id="lobby-root"></div>
+    <div id="results-root"></div>
+    <div id="modal-root"></div>
+    <div id="toast-container" aria-live="polite"></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
