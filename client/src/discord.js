@@ -27,6 +27,45 @@ export function saveProfile(patch) {
   }
 }
 
+const LEVEL_PROGRESS_KEY = 'chef_showdown_levels_v1';
+
+export function loadLevelProgress() {
+  try {
+    const raw = localStorage.getItem(LEVEL_PROGRESS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore storage errors in restricted iframes
+  }
+  return {};
+}
+
+export function saveLevelResult(levelId, stars = 0, score = 0) {
+  const cur = loadLevelProgress();
+  if (!levelId) return cur;
+  const prev = cur[levelId] || { stars: 0, bestScore: 0 };
+  const next = {
+    ...cur,
+    [levelId]: {
+      stars: Math.max(prev.stars || 0, Math.min(3, Math.max(0, Number(stars) || 0))),
+      bestScore: Math.max(prev.bestScore || 0, Math.max(0, Math.round(Number(score) || 0))),
+    },
+  };
+  try {
+    localStorage.setItem(LEVEL_PROGRESS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors in restricted iframes
+  }
+  return next;
+}
+
+export function getTotalCampaignStars(progress) {
+  if (!progress || typeof progress !== 'object') return 0;
+  return Object.values(progress).reduce((sum, entry) => sum + Math.min(3, Number(entry?.stars) || 0), 0);
+}
+
 export function isRunningInDiscord() {
   const params = new URLSearchParams(window.location.search);
   return params.has('frame_id') && params.has('instance_id');
