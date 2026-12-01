@@ -160,7 +160,7 @@ export class SceneManager {
       if (obj.userData.customerId) {
         return { type: 'customer', id: obj.userData.customerId, root: obj };
       }
-      if (obj.userData.stationId && obj.userData.stationType !== 'divider') {
+      if (obj.userData.stationId && obj.userData.stationType !== 'divider' && obj.userData.stationType !== 'pillar') {
         return { type: 'station', id: obj.userData.stationId, root: obj };
       }
       return null;
@@ -262,6 +262,7 @@ export class SceneManager {
     // Warm restaurant backdrop
     const bgHex = restaurantId === 'waffle_bistro' ? '#e7f5ee'
       : restaurantId === 'sushi_bar' ? '#efe7d8'
+      : restaurantId === 'taco_cantina' ? '#fce8cc'
       : restaurantId === 'pizzeria' ? '#f3e2cf'
       : '#fae9d4';
     this.scene.background = new THREE.Color(bgHex);
@@ -344,7 +345,7 @@ export class SceneManager {
         const obj = createStationObject(st, theme);
         this.worldGroup.add(obj.root);
         this.stationObjs.set(st.id, obj);
-        if (st.type !== 'divider') {
+        if (st.type !== 'divider' && st.type !== 'pillar') {
           this.pickMeshes.push(obj.root);
         }
       }

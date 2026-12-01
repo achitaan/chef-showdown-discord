@@ -67,6 +67,79 @@ export function createStationObject(st, restaurantTheme) {
     return { root, itemAnchor: null, knife: null, glowMesh: null, fireGroup: null };
   }
 
+  // === DECORATIVE MAP PILLAR / PLANTER OBSTACLE ===
+  if (st.type === 'pillar') {
+    const style = st.style || 'stone';
+    const plinth = new THREE.Mesh(
+      new THREE.BoxGeometry(0.86, 0.72, 0.86),
+      makeStd(
+        style === 'bamboo' ? '#3d5a45'
+          : style === 'terracotta' ? '#c85a32'
+          : style === 'marble' ? '#e6ece8'
+          : style === 'diner' ? '#c83b32'
+          : '#7d4130',
+        0.55,
+        0.08
+      )
+    );
+    plinth.position.y = 0.36;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    root.add(plinth);
+
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.94, 0.10, 0.94),
+      makeStd(restaurantTheme.counterTop, 0.35, 0.1)
+    );
+    cap.position.y = 0.77;
+    cap.castShadow = true;
+    root.add(cap);
+
+    if (style === 'bamboo') {
+      // Zen lantern + bamboo stalks
+      const lantern = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.20, 0.18, 0.36, 8),
+        makeStd('#fff3d4', 0.3, 0.05, '#8c5a18')
+      );
+      lantern.position.y = 1.04;
+      lantern.castShadow = true;
+      root.add(lantern);
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32, 0.18, 4),
+        makeStd('#264653', 0.5)
+      );
+      roof.position.y = 1.30;
+      roof.rotation.y = Math.PI / 4;
+      root.add(roof);
+    } else if (style === 'terracotta') {
+      // Fiesta potted agave / cactus
+      const cactus = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.16, 0.52, 10),
+        makeStd('#43a047', 0.7)
+      );
+      cactus.position.y = 1.08;
+      cactus.castShadow = true;
+      root.add(cactus);
+      const arm = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.09, 0.24, 8),
+        makeStd('#4caf50', 0.7)
+      );
+      arm.position.set(0.18, 1.12, 0);
+      arm.rotation.z = -0.5;
+      root.add(arm);
+    } else {
+      // Potted culinary herb shrub on classic plinth
+      const shrub = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.30, 0),
+        makeStd(style === 'marble' ? '#4db6ac' : '#52b755', 0.65)
+      );
+      shrub.position.y = 1.06;
+      shrub.castShadow = true;
+      root.add(shrub);
+    }
+    return { root, itemAnchor: null, knife: null, glowMesh: null, fireGroup: null };
+  }
+
   // Standard counter body (0.94 x 0.84 x 0.94)
   const cabinet = new THREE.Mesh(
     new THREE.BoxGeometry(0.92, 0.78, 0.92),
@@ -270,11 +343,13 @@ export function createStationObject(st, restaurantTheme) {
     st.type === 'soda_machine' ||
     st.type === 'tea_brewer' ||
     st.type === 'espresso_machine' ||
-    st.type === 'italian_soda_tap'
+    st.type === 'italian_soda_tap' ||
+    st.type === 'agua_fresca_tap'
   ) {
     const bodyCol = st.type === 'tea_brewer' ? '#2e5942'
       : st.type === 'espresso_machine' ? '#c97b3e'
       : st.type === 'italian_soda_tap' ? '#f06a38'
+      : st.type === 'agua_fresca_tap' ? '#43a047'
       : '#d93832';
     const machine = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.44), makeStd(bodyCol, 0.3, 0.35));
     machine.position.set(0, 1.16, -0.14);
