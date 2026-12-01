@@ -434,6 +434,35 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv16_midnight_mercado',
+    number: 16,
+    worldIndex: 4,
+    restaurantId: 'taco_cantina',
+    name: 'Midnight Mercado',
+    mapTag: 'Diamond Plaza',
+    description: 'Terracotta cactus pillars form a festive diamond plaza with 3 grills and Supreme Tacos.',
+    menuItems: ['street_taco', 'cheesy_taco', 'fiesta_taco', 'supreme_taco', 'guac_chips', 'agua_fresca'],
+    starThresholds: [640, 1120, 1620],
+    spawnPace: 0.88,
+    vipChance: 0.25,
+    rushHourAt: 52,
+    floorTint: { floorA: '#f2dfcc', floorB: '#e0bc9a' },
+    layout: {
+      interiorStations: [
+        { x: 5, y: 2, type: 'pillar', style: 'terracotta' },
+        { x: 3, y: 3, type: 'pillar', style: 'terracotta' },
+        { x: 4, y: 3, type: 'counter' },
+        { x: 5, y: 3, type: 'chopping_board' },
+        { x: 6, y: 3, type: 'counter' },
+        { x: 7, y: 3, type: 'pillar', style: 'terracotta' },
+        { x: 5, y: 4, type: 'pillar', style: 'terracotta' },
+      ],
+      backWallOverrides: {
+        4: { type: 'grill' },
+      },
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
