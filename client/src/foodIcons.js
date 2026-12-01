@@ -174,6 +174,102 @@ const CUSTOM_SVGS = {
   veggie_pizza: svgWrap(`<circle cx="24" cy="24" r="16" fill="#d9933c" stroke="#9e6218" stroke-width="1.5"/><circle cx="24" cy="24" r="12" fill="#ffd54f"/><circle cx="19" cy="20" r="3" fill="none" stroke="#43a047" stroke-width="2"/><circle cx="29" cy="27" r="3" fill="none" stroke="#43a047" stroke-width="2"/><circle cx="28" cy="19" r="2.6" fill="#8d6e63"/><circle cx="20" cy="28" r="2.6" fill="#8d6e63"/>`),
   supreme_pizza: svgWrap(`<circle cx="24" cy="24" r="16" fill="#d9933c" stroke="#9e6218" stroke-width="1.5"/><circle cx="24" cy="24" r="12" fill="#ffd54f"/><circle cx="18" cy="20" r="2.8" fill="#c62828"/><circle cx="29" cy="21" r="2.8" fill="#c62828"/><circle cx="23" cy="29" r="2.8" fill="#c62828"/><circle cx="24" cy="21" r="2.4" fill="#8d6e63"/><circle cx="29" cy="28" r="2.4" fill="#43a047"/>`),
 
+  // === TACO CANTINA ===
+  tortilla: svgWrap(`
+    <circle cx="24" cy="24" r="15" fill="#f5d57a" stroke="#c99c3c" stroke-width="1.5"/>
+    <circle cx="18" cy="20" r="1.7" fill="#d4a648" opacity="0.65"/>
+    <circle cx="29" cy="26" r="2.1" fill="#d4a648" opacity="0.65"/>
+    <circle cx="22" cy="31" r="1.5" fill="#d4a648" opacity="0.65"/>
+  `),
+  raw_carnitas: svgWrap(`
+    <ellipse cx="18" cy="27" rx="8" ry="6" fill="#d96b6b" stroke="#9e3d3d" stroke-width="1.3"/>
+    <ellipse cx="29" cy="23" rx="9" ry="6.5" fill="#e57c7c" stroke="#9e3d3d" stroke-width="1.3"/>
+    <ellipse cx="24" cy="30" rx="7" ry="5" fill="#cf5d5d" stroke="#9e3d3d" stroke-width="1.2"/>
+  `),
+  cooked_carnitas: svgWrap(`
+    <ellipse cx="18" cy="27" rx="8" ry="6" fill="#85421f" stroke="#4d220c" stroke-width="1.3"/>
+    <ellipse cx="29" cy="23" rx="9" ry="6.5" fill="#9c5228" stroke="#4d220c" stroke-width="1.3"/>
+    <ellipse cx="24" cy="30" rx="7.5" ry="5" fill="#703516" stroke="#4d220c" stroke-width="1.2"/>
+  `),
+  raw_chips: svgWrap(`
+    <polygon points="10,33 19,14 28,33" fill="#f6e09e" stroke="#c7a552" stroke-width="1.3"/>
+    <polygon points="21,35 31,15 39,34" fill="#fae8b4" stroke="#c7a552" stroke-width="1.3"/>
+  `),
+  crispy_chips: svgWrap(`
+    <path d="M10 25 L38 25 L34 39 L14 39 Z" fill="#d84315" stroke="#8d2407" stroke-width="1.4"/>
+    <polygon points="11,26 18,10 25,26" fill="#ffca28" stroke="#c78a00" stroke-width="1.2"/>
+    <polygon points="19,26 26,9 34,26" fill="#ffd54f" stroke="#c78a00" stroke-width="1.2"/>
+    <polygon points="26,26 33,12 39,26" fill="#ffb300" stroke="#c78a00" stroke-width="1.2"/>
+  `),
+  salsa_tomato: svgWrap(`
+    <circle cx="21" cy="27" r="10.5" fill="#e53935" stroke="#9b1c1c" stroke-width="1.4"/>
+    <path d="M27 16 Q37 18 36 30 Q30 27 27 16 Z" fill="#43a047" stroke="#256029" stroke-width="1.3"/>
+    <circle cx="17" cy="24" r="2.2" fill="#ff8a80" opacity="0.6"/>
+  `),
+  fresh_salsa: svgWrap(`
+    <path d="M10 25 L38 25 C37 36 31 40 24 40 C17 40 11 36 10 25 Z" fill="#3e2723" stroke="#1b100e" stroke-width="1.4"/>
+    <ellipse cx="24" cy="25" rx="13" ry="5.5" fill="#d32f2f"/>
+    <circle cx="19" cy="24" r="2.2" fill="#ff7043"/><circle cx="27" cy="25" r="2" fill="#66bb6a"/><circle cx="24" cy="22" r="1.8" fill="#fff59d"/>
+  `),
+  agua_fresca: svgWrap(`
+    <path d="M29 5 L25 16" stroke="#ff7043" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M14 15 L34 15 L31 41 L17 41 Z" fill="#8bc34a" stroke="#558b2f" stroke-width="1.5"/>
+    <ellipse cx="24" cy="15" rx="10" ry="3" fill="#c5e1a5"/>
+    <circle cx="33" cy="15" r="5" fill="#689f38" stroke="#33691e" stroke-width="1.2"/>
+    <circle cx="33" cy="15" r="3" fill="#dce775"/>
+  `),
+  street_taco: svgWrap(`
+    <path d="M8 31 C8 14, 40 14, 40 31 Z" fill="#85421f"/>
+    <circle cx="17" cy="21" r="3" fill="#66bb6a"/><circle cx="30" cy="21" r="3" fill="#66bb6a"/>
+    <path d="M7 33 C9 19, 39 19, 41 33 C34 38, 14 38, 7 33 Z" fill="#f5c95d" stroke="#bd881c" stroke-width="1.5"/>
+    <circle cx="17" cy="30" r="1.3" fill="#c99326"/><circle cx="28" cy="28" r="1.5" fill="#c99326"/>
+  `),
+  cheesy_taco: svgWrap(`
+    <path d="M8 31 C8 14, 40 14, 40 31 Z" fill="#85421f"/>
+    <path d="M12 22 L19 16 L24 22 L30 16 L36 23" fill="none" stroke="#ffd54f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M7 33 C9 19, 39 19, 41 33 C34 38, 14 38, 7 33 Z" fill="#f5c95d" stroke="#bd881c" stroke-width="1.5"/>
+  `),
+  taco_salsa: svgWrap(`
+    <path d="M8 31 C8 14, 40 14, 40 31 Z" fill="#85421f"/>
+    <circle cx="18" cy="19" r="3.5" fill="#e53935"/><circle cx="25" cy="17" r="3.8" fill="#d32f2f"/><circle cx="31" cy="20" r="3.2" fill="#e53935"/>
+    <path d="M7 33 C9 19, 39 19, 41 33 C34 38, 14 38, 7 33 Z" fill="#f5c95d" stroke="#bd881c" stroke-width="1.5"/>
+  `),
+  taco_guac: svgWrap(`
+    <path d="M8 31 C8 14, 40 14, 40 31 Z" fill="#85421f"/>
+    <circle cx="18" cy="19" r="4" fill="#8bc34a"/><circle cx="25" cy="17" r="4.2" fill="#9ccc65"/><circle cx="31" cy="20" r="3.6" fill="#7cb342"/>
+    <path d="M7 33 C9 19, 39 19, 41 33 C34 38, 14 38, 7 33 Z" fill="#f5c95d" stroke="#bd881c" stroke-width="1.5"/>
+  `),
+  cheesy_taco_salsa: svgWrap(`
+    <path d="M8 31 C8 14, 40 14, 40 31 Z" fill="#85421f"/>
+    <circle cx="18" cy="19" r="3.5" fill="#e53935"/><circle cx="29" cy="19" r="3.5" fill="#e53935"/>
+    <path d="M13 21 L24 15 L35 21" fill="none" stroke="#ffd54f" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M7 33 C9 19, 39 19, 41 33 C34 38, 14 38, 7 33 Z" fill="#f5c95d" stroke="#bd881c" stroke-width="1.5"/>
+  `),
+  cheesy_taco_guac: svgWrap(`
+    <path d="M8 31 C8 14, 40 14, 40 31 Z" fill="#85421f"/>
+    <circle cx="18" cy="19" r="3.8" fill="#8bc34a"/><circle cx="29" cy="19" r="3.8" fill="#8bc34a"/>
+    <path d="M13 21 L24 15 L35 21" fill="none" stroke="#ffd54f" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M7 33 C9 19, 39 19, 41 33 C34 38, 14 38, 7 33 Z" fill="#f5c95d" stroke="#bd881c" stroke-width="1.5"/>
+  `),
+  fiesta_taco: svgWrap(`
+    <path d="M8 31 C8 13, 40 13, 40 31 Z" fill="#85421f"/>
+    <circle cx="16" cy="20" r="4" fill="#8bc34a"/><circle cx="24" cy="17" r="4.2" fill="#e53935"/><circle cx="32" cy="20" r="4" fill="#9ccc65"/>
+    <path d="M7 33 C9 19, 39 19, 41 33 C34 38, 14 38, 7 33 Z" fill="#f5c95d" stroke="#bd881c" stroke-width="1.5"/>
+  `),
+  supreme_taco: svgWrap(`
+    <path d="M8 31 C8 12, 40 12, 40 31 Z" fill="#85421f"/>
+    <circle cx="15" cy="20" r="4" fill="#8bc34a"/><circle cx="24" cy="16" r="4.2" fill="#e53935"/><circle cx="33" cy="20" r="4" fill="#8bc34a"/>
+    <path d="M13 22 L20 15 L25 21 L30 15 L36 22" fill="none" stroke="#ffd54f" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M7 33 C9 19, 39 19, 41 33 C34 38, 14 38, 7 33 Z" fill="#f5c95d" stroke="#bd881c" stroke-width="1.5"/>
+  `),
+  guac_chips: svgWrap(`
+    <polygon points="8,31 16,13 24,31" fill="#ffca28" stroke="#c78a00" stroke-width="1.2"/>
+    <polygon points="24,31 32,13 40,31" fill="#ffd54f" stroke="#c78a00" stroke-width="1.2"/>
+    <path d="M13 26 L35 26 C34 37 29 40 24 40 C19 40 14 37 13 26 Z" fill="#3e2723" stroke="#1b100e" stroke-width="1.3"/>
+    <ellipse cx="24" cy="26" rx="10.5" ry="5" fill="#8bc34a"/>
+    <circle cx="21" cy="25" r="1.8" fill="#e53935"/><circle cx="27" cy="26" r="1.6" fill="#dce775"/>
+  `),
+
   // === SPECIAL ===
   burnt: svgWrap(`
     <ellipse cx="24" cy="28" rx="14" ry="9" fill="#262222" stroke="#111" stroke-width="1.5"/>
