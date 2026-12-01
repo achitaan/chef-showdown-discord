@@ -332,6 +332,35 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv12_royal_tea',
+    number: 12,
+    worldIndex: 3,
+    restaurantId: 'waffle_bistro',
+    name: 'Royal Tea Party',
+    mapTag: 'Cross Banquet',
+    description: 'Symmetrical cross-hall banquet table with 4 waffle irons and Royal Sundae Waffles.',
+    menuItems: ['maple_waffle', 'berry_waffle', 'choco_banana_waffle', 'royal_waffle', 'fruit_cup', 'caramel_latte'],
+    starThresholds: [620, 1080, 1560],
+    spawnPace: 0.88,
+    vipChance: 0.24,
+    rushHourAt: 50,
+    floorTint: { floorA: '#f4f0e4', floorB: '#d9ebe3' },
+    layout: {
+      interiorStations: [
+        { x: 5, y: 2, type: 'counter' },
+        { x: 4, y: 3, type: 'counter' },
+        { x: 5, y: 3, type: 'pillar', style: 'marble' },
+        { x: 6, y: 3, type: 'counter' },
+        { x: 5, y: 4, type: 'counter' },
+        { x: 2, y: 3, type: 'chopping_board' },
+        { x: 8, y: 3, type: 'chopping_board' },
+      ],
+      backWallOverrides: {
+        8: { type: 'waffle_iron' },
+      },
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
