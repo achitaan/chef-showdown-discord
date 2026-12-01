@@ -14,7 +14,7 @@ export const SINGLE_HEIGHT = 7;
 export const PVP_GAP = 1;
 export const PVP_WIDTH = SINGLE_WIDTH * 2 + PVP_GAP; // 23
 
-function makeBaseKitchen(spec) {
+function makeBaseKitchen(spec, layoutOptions = null) {
   // Build a tile map of stations. Empty tiles are walkable floor.
   const stations = [];
   const occupied = new Set();
@@ -65,30 +65,72 @@ function makeBaseKitchen(spec) {
     }
   });
 
-  // === CENTER PREP ISLAND (y = 3, x = 3..7): Wide walkable aisles all around (x=1,2 and x=8,9 and y=1,2 and y=4,5)! ===
-  spec.centerIsland.forEach((cell, idx) => {
-    add(3 + idx, 3, cell.type, cell.extra || {});
-  });
+  // === INTERIOR FLOOR STATIONS (custom per-level map or default center prep island) ===
+  if (layoutOptions && Array.isArray(layoutOptions.interiorStations)) {
+    for (const cell of layoutOptions.interiorStations) {
+      const { x, y, type, ...extra } = cell;
+      add(x, y, type, extra);
+    }
+  } else {
+    spec.centerIsland.forEach((cell, idx) => {
+      add(3 + idx, 3, cell.type, cell.extra || {});
+    });
+  }
 
   // === BACK WALL (y = 6, x = 0..10): Hot appliances, trash & fire extinguisher ===
+  const overrides = layoutOptions?.backWallOverrides || {};
   spec.backWall.forEach((cell, x) => {
-    add(x, 6, cell.type, cell.extra || {});
+    const chosen = overrides[x] || cell;
+    add(x, 6, chosen.type, chosen.extra || {});
   });
+
+  // Build up to 8 guaranteed walkable, non-overlapping spawn points
+  const preferredSpawns = layoutOptions?.spawns || [
+    { x: 2, y: 2 },
+    { x: 8, y: 2 },
+    { x: 2, y: 4 },
+    { x: 8, y: 4 },
+    { x: 5, y: 2 },
+    { x: 5, y: 4 },
+    { x: 4, y: 5 },
+    { x: 6, y: 5 },
+    { x: 1, y: 2 },
+    { x: 9, y: 2 },
+    { x: 1, y: 4 },
+    { x: 9, y: 4 },
+    { x: 3, y: 1 },
+    { x: 7, y: 1 },
+    { x: 3, y: 5 },
+    { x: 7, y: 5 },
+  ];
+  const spawns = [];
+  const usedSpawn = new Set();
+  for (const sp of preferredSpawns) {
+    const key = `${sp.x},${sp.y}`;
+    if (!occupied.has(key) && !usedSpawn.has(key)) {
+      usedSpawn.add(key);
+      spawns.push({ x: sp.x, y: sp.y });
+      if (spawns.length >= 8) break;
+    }
+  }
+  // Fallback scan across interior floor if a dense map needs extra spawn slots
+  if (spawns.length < 8) {
+    for (let y = 1; y <= 5 && spawns.length < 8; y++) {
+      for (let x = 1; x <= 9 && spawns.length < 8; x++) {
+        const key = `${x},${y}`;
+        if (!occupied.has(key) && !usedSpawn.has(key)) {
+          usedSpawn.add(key);
+          spawns.push({ x, y });
+        }
+      }
+    }
+  }
 
   return {
     width: SINGLE_WIDTH,
     height: SINGLE_HEIGHT,
     stations,
-    spawns: [
-      { x: 2, y: 2 },
-      { x: 8, y: 2 },
-      { x: 2, y: 4 },
-      { x: 8, y: 4 },
-      { x: 5, y: 2 },
-      { x: 5, y: 4 },
-      { x: 4, y: 5 },
-      { x: 6, y: 5 },
-    ],
+    spawns,
   };
 }
 
@@ -213,6 +255,46 @@ const KITCHEN_SPECS = {
     ],
   },
 
+  taco_cantina: {
+    id: 'taco_cantina',
+    drinkStation: 'agua_fresca_tap',
+    drinkLabel: 'Agua Frsc',
+    leftCrates: [
+      { item: 'tortilla', label: 'Tortillas' },
+      { item: 'raw_carnitas', label: 'Carnitas' },
+      { item: 'cheese', label: 'Cheese' },
+      { item: 'raw_chips', label: 'Chips' },
+      null,
+    ],
+    rightWall: [
+      { type: 'crate', item: 'salsa_tomato', label: 'Salsa' },
+      { type: 'chopping_board' },
+      { type: 'crate', item: 'avocado', label: 'Avocado' },
+      { type: 'chopping_board' },
+      { type: 'counter' },
+    ],
+    centerIsland: [
+      { type: 'counter' },
+      { type: 'chopping_board' },
+      { type: 'counter' },
+      { type: 'counter' },
+      { type: 'counter' },
+    ],
+    backWall: [
+      { type: 'counter' },
+      { type: 'trash' },
+      { type: 'grill' },
+      { type: 'grill' },
+      { type: 'counter' },
+      { type: 'extinguisher_stand' },
+      { type: 'counter' },
+      { type: 'fryer' },
+      { type: 'fryer' },
+      { type: 'trash' },
+      { type: 'counter' },
+    ],
+  },
+
   pizzeria: {
     id: 'pizzeria',
     drinkStation: 'italian_soda_tap',
@@ -254,9 +336,9 @@ const KITCHEN_SPECS = {
   },
 };
 
-export function buildKitchenLayout(restaurantId, isVersus = false) {
+export function buildKitchenLayout(restaurantId, isVersus = false, layoutOptions = null) {
   const spec = KITCHEN_SPECS[restaurantId] || KITCHEN_SPECS.burger_diner;
-  const single = makeBaseKitchen(spec);
+  const single = makeBaseKitchen(spec, layoutOptions);
 
   if (!isVersus) {
     return {
