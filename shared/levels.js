@@ -361,6 +361,30 @@ export const LEVELS = [
       },
     },
   },
+
+  // === WORLD 4: TACO CANTINA (Levels 13–16) ===
+  {
+    id: 'lv13_street_cart',
+    number: 13,
+    worldIndex: 4,
+    restaurantId: 'taco_cantina',
+    name: 'Street Food Cart',
+    mapTag: 'Open Cart',
+    description: 'Breezy street cantina layout grilling carnitas tacos, crispy chips, and lime agua fresca.',
+    menuItems: ['street_taco', 'crispy_chips', 'agua_fresca'],
+    starThresholds: [420, 760, 1140],
+    spawnPace: 1.08,
+    vipChance: 0.10,
+    rushHourAt: 38,
+    floorTint: { floorA: '#faefd9', floorB: '#f2dbb8' },
+    layout: {
+      interiorStations: [
+        { x: 4, y: 3, type: 'counter' },
+        { x: 5, y: 3, type: 'chopping_board' },
+        { x: 6, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
