@@ -219,7 +219,7 @@ export function createServer(options = {}) {
       } else if (msg.type === 'update_settings') {
         currentRoom.updateSettings(playerId, msg.settings || {});
       } else if (msg.type === 'start_game') {
-        currentRoom.startGame(playerId);
+        currentRoom.startGame(playerId, msg.levelId || null);
       } else if (msg.type === 'return_lobby') {
         currentRoom.returnToLobby(playerId);
       } else {

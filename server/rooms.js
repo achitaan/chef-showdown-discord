@@ -9,6 +9,7 @@ import {
   GAME_MODES,
 } from '../shared/constants.js';
 import { RESTAURANTS } from '../shared/recipes.js';
+import { LEVELS, getLevelById, getDefaultLevelForRestaurant } from '../shared/levels.js';
 import { ChefShowdownSim } from '../shared/simulation.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -35,7 +36,8 @@ export class Room {
     this.hostId = null;
     this.status = 'lobby'; // lobby | playing
     this.settings = {
-      restaurantId: 'burger_diner',
+      levelId: LEVELS[0]?.id || 'lv1_diner_opening',
+      restaurantId: LEVELS[0]?.restaurantId || 'burger_diner',
       mode: 'coop_rush',
       duration: 150,
       aiHelper: false,
@@ -128,9 +130,21 @@ export class Room {
   }
 
   updateSettings(playerId, patch) {
-    if (playerId !== this.hostId || this.status !== 'lobby') return;
-    if (patch.restaurantId && RESTAURANTS[patch.restaurantId]) {
+    if (playerId !== this.hostId) return;
+    if (this.status !== 'lobby' && this.sim?.phase !== 'finished') return;
+    if (patch.levelId) {
+      const lvl = getLevelById(patch.levelId);
+      if (lvl) {
+        this.settings.levelId = lvl.id;
+        this.settings.restaurantId = lvl.restaurantId;
+      }
+    } else if (patch.restaurantId && RESTAURANTS[patch.restaurantId]) {
       this.settings.restaurantId = patch.restaurantId;
+      const curLvl = getLevelById(this.settings.levelId);
+      if (!curLvl || curLvl.restaurantId !== patch.restaurantId) {
+        const defLvl = getDefaultLevelForRestaurant(patch.restaurantId);
+        if (defLvl) this.settings.levelId = defLvl.id;
+      }
     }
     if (patch.mode && GAME_MODES[patch.mode]) {
       this.settings.mode = patch.mode;
@@ -151,8 +165,15 @@ export class Room {
     this.broadcastLobby();
   }
 
-  startGame(playerId) {
+  startGame(playerId, overrideLevelId = null) {
     if (playerId !== this.hostId) return;
+    if (overrideLevelId) {
+      const lvl = getLevelById(overrideLevelId);
+      if (lvl) {
+        this.settings.levelId = lvl.id;
+        this.settings.restaurantId = lvl.restaurantId;
+      }
+    }
     const activeChefs = [...this.members.values()].filter((m) => m.role === 'chef');
     // Ensure at least 1 chef if host was spectating
     if (activeChefs.length === 0 && this.members.has(playerId)) {
@@ -166,6 +187,7 @@ export class Room {
     this.recordedScore = false;
 
     this.sim = new ChefShowdownSim({
+      levelId: this.settings.levelId,
       restaurantId: this.settings.restaurantId,
       mode: this.settings.mode,
       duration: this.settings.duration,
@@ -284,6 +306,8 @@ export class Room {
       if (t && t.score > 0) {
         this.leaderboard.recordScore({
           restaurantId: snap.restaurantId,
+          levelId: snap.levelId,
+          levelNumber: snap.levelNumber,
           mode: snap.mode,
           score: t.score,
           dishesServed: t.dishesServed,
@@ -302,6 +326,8 @@ export class Room {
         if (t && t.score > 0 && tHumans.length > 0) {
           this.leaderboard.recordScore({
             restaurantId: snap.restaurantId,
+            levelId: snap.levelId,
+            levelNumber: snap.levelNumber,
             mode: 'versus',
             score: t.score,
             dishesServed: t.dishesServed,
