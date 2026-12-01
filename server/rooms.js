@@ -38,8 +38,8 @@ export class Room {
     this.settings = {
       levelId: LEVELS[0]?.id || 'lv1_diner_opening',
       restaurantId: LEVELS[0]?.restaurantId || 'burger_diner',
-      mode: 'coop_rush',
-      duration: 150,
+      mode: 'showdown_classic',
+      duration: 180,
       aiHelper: false,
       enablePowerups: true,
     };
@@ -265,6 +265,9 @@ export class Room {
         break;
       case 'queue_customer':
         this.sim.queueCustomerAction(playerId, Number(msg.customerId), Boolean(msg.replace));
+        break;
+      case 'walk_tile':
+        this.sim.queueWalkTile(playerId, Number(msg.x), Number(msg.y));
         break;
       case 'clear_queue':
         this.sim.clearQueue(playerId);
