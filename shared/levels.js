@@ -487,6 +487,30 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv18_trattoria_hearth',
+    number: 18,
+    worldIndex: 5,
+    restaurantId: 'pizzeria',
+    name: 'Trattoria Hearth',
+    mapTag: 'Dough Island',
+    description: 'Full 5-tile dough assembly island as wood-fired Pepperoni Pizzas heat up orders.',
+    menuItems: ['garlic_bread', 'margherita_pizza', 'pepperoni_pizza', 'italian_soda'],
+    starThresholds: [540, 960, 1400],
+    spawnPace: 0.96,
+    vipChance: 0.18,
+    rushHourAt: 45,
+    floorTint: { floorA: '#f4e8d8', floorB: '#e3ccb2' },
+    layout: {
+      interiorStations: [
+        { x: 3, y: 3, type: 'counter' },
+        { x: 4, y: 3, type: 'counter' },
+        { x: 5, y: 3, type: 'counter' },
+        { x: 6, y: 3, type: 'counter' },
+        { x: 7, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
