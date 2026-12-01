@@ -164,6 +164,58 @@ function addWaffle(group, { maple = false, berry = false, banana = false, choco 
   }
 }
 
+function addTaco(group, { cheese = false, salsa = false, guac = false }) {
+  addPlate(group, 0.25);
+  // Folded corn tortilla shell (two tilted golden half-shells + bottom keel)
+  const keel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.10), mat(0xe6b54c, 0.65));
+  keel.position.y = 0.055;
+  group.add(keel);
+
+  for (const side of [-1, 1]) {
+    const shell = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.16, 0.025, 14, 1, false, 0, Math.PI),
+      mat(0xf5c95d, 0.62)
+    );
+    shell.rotation.z = Math.PI / 2;
+    shell.rotation.y = Math.PI / 2;
+    shell.rotation.x = side * 0.32;
+    shell.position.set(0, 0.08, side * 0.065);
+    shell.castShadow = true;
+    group.add(shell);
+  }
+
+  // Sizzled carnitas filling along the center ridge
+  for (const ox of [-0.08, 0, 0.08]) {
+    const meat = new THREE.Mesh(new THREE.DodecahedronGeometry(0.052, 0), mat(0x85421f, 0.72));
+    meat.position.set(ox, 0.125, 0);
+    meat.castShadow = true;
+    group.add(meat);
+  }
+
+  if (cheese) {
+    for (const [ox, oz] of [[-0.07, 0.02], [0.01, -0.02], [0.08, 0.015]]) {
+      const ch = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.04), mat(0xffd54f, 0.45));
+      ch.position.set(ox, 0.168, oz);
+      ch.rotation.y = ox * 6;
+      group.add(ch);
+    }
+  }
+  if (salsa) {
+    for (const [ox, oz] of [[-0.05, -0.015], [0.05, 0.02]]) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), mat(0xd32f2f, 0.35));
+      s.position.set(ox, 0.175, oz);
+      group.add(s);
+    }
+  }
+  if (guac) {
+    for (const [ox, oz] of [[-0.08, 0.01], [0, -0.01], [0.08, 0.01]]) {
+      const g = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), mat(0x8bc34a, 0.45));
+      g.position.set(ox, 0.185, oz);
+      group.add(g);
+    }
+  }
+}
+
 export function createFoodMesh(itemId) {
   const group = new THREE.Group();
   if (!itemId) return group;
@@ -481,6 +533,127 @@ export function createFoodMesh(itemId) {
     case 'supreme_pizza':
       addPizza(group, { raw: false, sauce: true, cheese: true, pepperoni: true, mushroom: true });
       break;
+
+    // === TACO CANTINA ===
+    case 'tortilla': {
+      addPlate(group, 0.22);
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.018, 16), mat(0xf5d57a, 0.65));
+      t.position.y = 0.048;
+      t.castShadow = true;
+      group.add(t);
+      break;
+    }
+    case 'raw_carnitas':
+    case 'cooked_carnitas': {
+      const col = itemId === 'raw_carnitas' ? 0xd96b6b : 0x85421f;
+      addPlate(group, 0.20);
+      for (const [ox, oz] of [[-0.06, -0.03], [0.06, -0.02], [0, 0.06]]) {
+        const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.068, 0), mat(col, 0.68));
+        chunk.position.set(ox, 0.085, oz);
+        chunk.castShadow = true;
+        group.add(chunk);
+      }
+      break;
+    }
+    case 'raw_chips': {
+      for (let i = -1; i <= 1; i++) {
+        const chip = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.02, 3), mat(0xf6df9b, 0.62));
+        chip.position.set(i * 0.07, 0.045 + Math.abs(i) * 0.01, i * 0.03);
+        chip.rotation.y = i * 0.9;
+        group.add(chip);
+      }
+      break;
+    }
+    case 'crispy_chips': {
+      const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.12, 12), mat(0xd84315, 0.5));
+      basket.position.y = 0.06;
+      basket.castShadow = true;
+      group.add(basket);
+      for (let i = -2; i <= 2; i++) {
+        const chip = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.022, 3), mat(0xffca28, 0.5));
+        chip.position.set(i * 0.042, 0.14 + (i % 2) * 0.018, (i % 2 === 0 ? 0.03 : -0.03));
+        chip.rotation.x = 0.45;
+        chip.rotation.z = i * 0.28;
+        group.add(chip);
+      }
+      break;
+    }
+    case 'salsa_tomato': {
+      const t = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), mat(0xe53935, 0.35));
+      t.position.set(-0.04, 0.11, 0);
+      t.castShadow = true;
+      group.add(t);
+      const chili = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.18, 8), mat(0x43a047, 0.4));
+      chili.position.set(0.09, 0.11, 0.02);
+      chili.rotation.z = -0.45;
+      group.add(chili);
+      break;
+    }
+    case 'fresh_salsa': {
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.10, 0.10, 12), mat(0x3e2723, 0.6));
+      bowl.position.y = 0.05;
+      group.add(bowl);
+      const dip = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 12), mat(0xd32f2f, 0.32));
+      dip.position.y = 0.105;
+      group.add(dip);
+      break;
+    }
+    case 'agua_fresca': {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.085, 0.25, 14), mat(0x8bc34a, 0.32));
+      cup.position.y = 0.125;
+      cup.castShadow = true;
+      group.add(cup);
+      const lime = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 10), mat(0x558b2f, 0.4));
+      lime.position.set(0.10, 0.25, 0);
+      lime.rotation.z = Math.PI / 2;
+      group.add(lime);
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.15, 6), mat(0xff7043, 0.4));
+      straw.position.set(-0.02, 0.32, 0);
+      straw.rotation.z = 0.2;
+      group.add(straw);
+      break;
+    }
+    case 'street_taco':
+      addTaco(group, {});
+      break;
+    case 'cheesy_taco':
+      addTaco(group, { cheese: true });
+      break;
+    case 'taco_salsa':
+      addTaco(group, { salsa: true });
+      break;
+    case 'taco_guac':
+      addTaco(group, { guac: true });
+      break;
+    case 'cheesy_taco_salsa':
+      addTaco(group, { cheese: true, salsa: true });
+      break;
+    case 'cheesy_taco_guac':
+      addTaco(group, { cheese: true, guac: true });
+      break;
+    case 'fiesta_taco':
+      addTaco(group, { salsa: true, guac: true });
+      break;
+    case 'supreme_taco':
+      addTaco(group, { cheese: true, salsa: true, guac: true });
+      break;
+    case 'guac_chips': {
+      addPlate(group, 0.25);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.09, 12), mat(0x3e2723, 0.6));
+      bowl.position.y = 0.075;
+      group.add(bowl);
+      const guac = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0x8bc34a, 0.45));
+      guac.position.y = 0.115;
+      group.add(guac);
+      for (const angle of [0, 1.2, 2.4, 3.6, 4.8]) {
+        const chip = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.018, 3), mat(0xffca28, 0.5));
+        chip.position.set(Math.cos(angle) * 0.16, 0.06, Math.sin(angle) * 0.16);
+        chip.rotation.y = angle;
+        chip.rotation.x = 0.35;
+        group.add(chip);
+      }
+      break;
+    }
 
     // === SPECIAL ===
     case 'burnt': {
