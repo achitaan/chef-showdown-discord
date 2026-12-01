@@ -247,6 +247,7 @@ export class ChefShowdownSim {
   removeChef(playerId) {
     const chef = this.chefs.get(playerId);
     if (!chef) return;
+    this._cancelWork(chef);
     // Drop held items safely onto nearest empty counter so team doesn't lose progress
     for (let i = 0; i < 2; i++) {
       if (chef.hands[i] && chef.hands[i] !== 'extinguisher') {
@@ -518,29 +519,32 @@ export class ChefShowdownSim {
     return true;
   }
 
-  queueWalkTile(playerId, gx, gy) {
+  queueWalkTile(playerId, gx, gy, replace = false) {
     const chef = this.chefs.get(playerId);
     if (!chef || this.phase !== 'playing') return false;
     const tx = Math.floor(gx);
     const ty = Math.floor(gy);
     if (!this._isTileWalkable(tx, ty, chef.team)) return false;
 
-    const startX = Math.floor(chef.x);
-    const startY = Math.floor(chef.y);
+    if (!replace && chef.actionQueue.length >= MAX_ACTION_QUEUE) return false;
+    const previous = replace ? null : chef.actionQueue.at(-1);
+    const startX = previous?.targetTile.x ?? Math.floor(chef.x);
+    const startY = previous?.targetTile.y ?? Math.floor(chef.y);
     const path = this._findPath(startX, startY, tx, ty, chef.team);
     if (!path) return false;
 
     this._cancelWork(chef);
     chef.input.dx = 0;
     chef.input.dy = 0;
-    chef.actionQueue = [{
+    if (replace) chef.actionQueue.length = 0;
+    chef.actionQueue.push({
       stationId: null,
       walkOnly: true,
       stationX: tx,
       stationY: ty,
       targetTile: { x: tx, y: ty },
       path,
-    }];
+    });
     return true;
   }
 

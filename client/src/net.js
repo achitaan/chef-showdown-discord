@@ -209,7 +209,7 @@ export class NetworkClient {
         sim.queueCustomerAction(pid, Number(msg.customerId), Boolean(msg.replace));
         break;
       case 'walk_tile':
-        sim.queueWalkTile(pid, Number(msg.x), Number(msg.y));
+        sim.queueWalkTile(pid, Number(msg.x), Number(msg.y), Boolean(msg.replace));
         break;
       case 'clear_queue':
         sim.clearQueue(pid);

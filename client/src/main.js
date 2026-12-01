@@ -123,7 +123,7 @@ const sceneManager = new SceneManager(document.getElementById('game-canvas'), {
     } else if (hit.type === 'customer') {
       net.send({ type: 'queue_customer', customerId: hit.id, replace: shiftKey });
     } else if (hit.type === 'floor') {
-      net.send({ type: 'walk_tile', x: hit.x, y: hit.y });
+      net.send({ type: 'walk_tile', x: hit.x, y: hit.y, replace: shiftKey });
     }
   },
   onRightClick: () => {

@@ -331,3 +331,49 @@ test('A chef can serve two single-dish tickets at the same counter stop', () => 
   assert.equal(sim.teams.coop.ordersCompleted, 2);
   assert.equal(chef.stats.doubleServes, 1);
 });
+
+test('Unattended board completes prep after the chopping chef disconnects', () => {
+  const sim = new ChefShowdownSim({ levelId: 1, players: [{ id: 'cook' }, { id: 'friend' }] });
+  advance(sim, 3);
+  const stations = [...sim.stations.values()];
+  const crate = stations.find((s) => s.type === 'crate' && s.item === 'lettuce');
+  const board = stations.find((s) => s.type === 'chopping_board');
+  sim.queueStationAction('cook', crate.id);
+  sim.queueStationAction('cook', board.id);
+  for (let i = 0; i < 200 && !board.reservedBy; i++) sim.step(TICK_DT);
+  assert.equal(board.reservedBy, 'cook');
+
+  sim.removeChef('cook');
+  advance(sim, 4);
+  assert.equal(board.item, 'chopped_lettuce');
+  assert.equal(board.reservedBy, null);
+  assert.ok(sim.queueStationAction('friend', board.id));
+  advance(sim, 5);
+  assert.ok(sim.chefs.get('friend').hands.includes('chopped_lettuce'));
+});
+
+test('Floor taps respect the action queue, its limit, and explicit replacement', () => {
+  const sim = new ChefShowdownSim({ levelId: 1, players: [{ id: 'cook' }] });
+  advance(sim, 3);
+  const chef = sim.chefs.get('cook');
+  const bun = [...sim.stations.values()].find((s) => s.type === 'crate' && s.item === 'bun');
+  const [first, second] = sim.layout.spawns.coop;
+  assert.ok(sim.queueStationAction('cook', bun.id));
+  assert.ok(sim.queueWalkTile('cook', first.x, first.y));
+  assert.ok(sim.queueWalkTile('cook', second.x, second.y));
+  assert.ok(sim.queueWalkTile('cook', first.x, first.y));
+  assert.equal(sim.queueWalkTile('cook', second.x, second.y), false);
+  advance(sim, 12);
+  assert.ok(chef.hands.includes('bun'));
+  assert.equal(chef.actionQueue.length, 0);
+  assert.deepEqual([chef.x, chef.y], [first.x + 0.5, first.y + 0.5]);
+
+  assert.ok(sim.queueStationAction('cook', bun.id));
+  assert.equal(sim.queueWalkTile('cook', bun.x, bun.y, true), false);
+  assert.equal(chef.actionQueue[0].stationId, bun.id);
+  assert.ok(sim.queueWalkTile('cook', second.x, second.y, true));
+  assert.equal(chef.actionQueue.length, 1);
+  advance(sim, 5);
+  assert.deepEqual([chef.x, chef.y], [second.x + 0.5, second.y + 0.5]);
+  assert.equal(chef.hands.filter(Boolean).length, 1);
+});

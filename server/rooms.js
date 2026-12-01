@@ -268,7 +268,7 @@ export class Room {
         this.sim.queueCustomerAction(playerId, Number(msg.customerId), Boolean(msg.replace));
         break;
       case 'walk_tile':
-        this.sim.queueWalkTile(playerId, Number(msg.x), Number(msg.y));
+        this.sim.queueWalkTile(playerId, Number(msg.x), Number(msg.y), Boolean(msg.replace));
         break;
       case 'clear_queue':
         this.sim.clearQueue(playerId);

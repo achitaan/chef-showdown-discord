@@ -211,7 +211,7 @@ export class SceneManager {
         this.cb.onClickTarget?.(hit, e.shiftKey);
       } else {
         const floorHit = getFloorHit(e.clientX, e.clientY);
-        if (floorHit) this.cb.onClickTarget?.(floorHit, false);
+        if (floorHit) this.cb.onClickTarget?.(floorHit, e.shiftKey);
       }
     });
 
