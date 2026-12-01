@@ -2,19 +2,29 @@
 // Inspired by Chef Showdown's upbeat diner melodies, sizzling kitchen sounds, and victory jingle.
 
 const RESTAURANT_SCALES = {
-  burger_diner:  [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25], // Sunny C Major Pentatonic
-  sushi_bar:     [293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99], // Crisp Izakaya D Pentatonic
-  waffle_bistro: [293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99], // Bouncy Cafe F/D groove
-  taco_cantina:  [329.63, 369.99, 415.30, 440.00, 493.88, 554.37, 659.25, 739.99], // Festive Cantina Fiesta groove
-  pizzeria:      [246.94, 293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25], // Lively Italian tarantella vibe
+  burger_diner:   [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25], // Sunny C Major Pentatonic
+  sushi_bar:      [293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99], // Crisp Izakaya D Pentatonic
+  waffle_bistro:  [293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99], // Bouncy Cafe F/D groove
+  taco_cantina:   [329.63, 369.99, 415.30, 440.00, 493.88, 554.37, 659.25, 739.99], // Festive Cantina Fiesta groove
+  pizzeria:       [246.94, 293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25], // Lively Italian tarantella vibe
+  ramen_house:    [261.63, 293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46], // Warm Tokyo night noodle bar
+  donut_bakery:   [349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99, 880.00], // Sweet bubbly patisserie chimes
+  bbq_smokehouse: [220.00, 261.63, 293.66, 311.13, 329.63, 392.00, 440.00, 523.25], // Country bluesy backyard grill
+  dim_sum:        [293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99], // Graceful teahouse pentatonic
+  gelato_parlor:  [329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00], // Breezy seaside boardwalk swing
 };
 
 const MELODY_PATTERNS = {
-  burger_diner:  [0, 2, 4, 5, 4, 2, 3, 1, 0, 4, 5, 7, 5, 4, 2, 0],
-  sushi_bar:     [0, 3, 4, 5, 4, 3, 1, 2, 4, 5, 7, 5, 4, 2, 1, 0],
-  waffle_bistro: [2, 4, 5, 4, 2, 0, 1, 3, 4, 6, 5, 4, 3, 2, 1, 0],
-  taco_cantina:  [0, 2, 4, 4, 5, 4, 2, 1, 0, 4, 6, 6, 7, 6, 4, 2],
-  pizzeria:      [0, 2, 4, 2, 5, 4, 2, 1, 0, 3, 5, 3, 7, 5, 4, 2],
+  burger_diner:   [0, 2, 4, 5, 4, 2, 3, 1, 0, 4, 5, 7, 5, 4, 2, 0],
+  sushi_bar:      [0, 3, 4, 5, 4, 3, 1, 2, 4, 5, 7, 5, 4, 2, 1, 0],
+  waffle_bistro:  [2, 4, 5, 4, 2, 0, 1, 3, 4, 6, 5, 4, 3, 2, 1, 0],
+  taco_cantina:   [0, 2, 4, 4, 5, 4, 2, 1, 0, 4, 6, 6, 7, 6, 4, 2],
+  pizzeria:       [0, 2, 4, 2, 5, 4, 2, 1, 0, 3, 5, 3, 7, 5, 4, 2],
+  ramen_house:    [0, 1, 3, 5, 4, 3, 2, 1, 3, 5, 6, 7, 5, 4, 2, 0],
+  donut_bakery:   [0, 2, 4, 6, 5, 4, 2, 3, 4, 6, 7, 6, 5, 3, 2, 0],
+  bbq_smokehouse: [0, 0, 2, 3, 4, 2, 0, 1, 2, 4, 5, 6, 5, 4, 2, 0],
+  dim_sum:        [4, 5, 7, 5, 4, 2, 1, 0, 2, 4, 5, 4, 2, 3, 1, 0],
+  gelato_parlor:  [0, 4, 2, 5, 4, 6, 5, 3, 2, 5, 4, 7, 6, 4, 2, 1],
 };
 
 export class AudioEngine {
@@ -287,6 +297,23 @@ export class AudioEngine {
     const t = this.ctx.currentTime;
     [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
       this._tone(f, 'triangle', 0.12, 0.25, this.sfxGain, t + i * 0.06);
+    });
+  }
+
+  playCashRegister() {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    this._tone(1318.5, 'sine', 0.08, 0.24, this.sfxGain, t);
+    this._tone(1975.5, 'sine', 0.22, 0.30, this.sfxGain, t + 0.055);
+  }
+
+  playShowtimeFever() {
+    this.unlock();
+    if (!this.sfxEnabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      this._tone(f, 'triangle', 0.14, 0.28, this.sfxGain, t + i * 0.065);
     });
   }
 
