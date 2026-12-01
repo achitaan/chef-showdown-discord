@@ -1632,21 +1632,36 @@ export class ChefShowdownSim {
       }
     }
 
-    // 7. If holding raw cookable item -> take to empty appliance
+    // Determine active unfulfilled dishes & ingredients currently needed by customers
+    const activeOrders = team.customers.flatMap((c) => c.items.filter((it) => !it.served).map((it) => it.itemId));
+    const neededSet = new Set(activeOrders);
+    for (const orderId of activeOrders) {
+      const m = this.restaurant.menu.find((x) => x.item === orderId);
+      if (m) m.recipe.forEach((r) => neededSet.add(r));
+    }
+    const shouldCookItem = (itemId, appType) => {
+      const out = APPLIANCE_RECIPES[appType]?.[itemId]?.output;
+      if (!out) return false;
+      // Don't prematurely bake a partial dish (e.g., raw_margherita) if nobody wants its baked form
+      if (ITEMS[out]?.servable && !neededSet.has(out)) return false;
+      return true;
+    };
+
+    // 7. If holding raw cookable item -> take to empty appliance (unless it's a partial assembly awaiting more toppings!)
     for (const h of chef.hands) {
       if (!h) continue;
-      const app = teamStations.find((s) => APPLIANCE_RECIPES[s.type]?.[h] && !s.item);
+      const app = teamStations.find((s) => shouldCookItem(h, s.type) && !s.item);
       if (app) {
         this.queueStationAction(chef.id, app.id, true);
         return;
       }
     }
 
-    // 7b. If a counter holds an assembled raw cookable dish (e.g. raw pizza) and an appliance is free -> grab it!
+    // 7b. If a counter holds a cookable dish ready for an appliance and an appliance is free -> grab it!
     if (hasFreeHand) {
       const rawCounter = teamStations.find((s) => {
         if (s.type !== 'counter' || !s.item) return false;
-        return teamStations.some((app) => !app.item && APPLIANCE_RECIPES[app.type]?.[s.item]);
+        return teamStations.some((app) => !app.item && shouldCookItem(s.item, app.type));
       });
       if (rawCounter) {
         this.queueStationAction(chef.id, rawCounter.id, true);
@@ -1696,8 +1711,16 @@ export class ChefShowdownSim {
       return;
     }
 
+    // Prioritize ingredients that directly combine with an already-held partial assembly (e.g. pepperoni onto raw_margherita!)
+    const heldItems = chef.hands.filter(Boolean);
+    const orderedRecipe = [...menuEntry.recipe].sort((a, b) => {
+      const aComb = heldItems.some((h) => combineItems(h, a)) ? 0 : 1;
+      const bComb = heldItems.some((h) => combineItems(h, b)) ? 0 : 1;
+      return aComb - bComb;
+    });
+
     // Pick first required ingredient not yet held or on a counter/cooking
-    for (const reqItem of menuEntry.recipe) {
+    for (const reqItem of orderedRecipe) {
       if (chef.hands.includes(reqItem)) continue;
       // Already ready on a counter/appliance? Grab it!
       const existing = teamStations.find((s) => s.item === reqItem && (s.state === 'done' || s.state === 'idle'));
