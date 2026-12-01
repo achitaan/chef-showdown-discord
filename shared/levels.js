@@ -385,6 +385,30 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv14_plaza_fiesta',
+    number: 14,
+    worldIndex: 4,
+    restaurantId: 'taco_cantina',
+    name: 'Plaza Fiesta',
+    mapTag: 'Cantina Bar',
+    description: 'Central fiesta assembly bar with dual chopping boards for Cheesy Tacos and Chips & Guac.',
+    menuItems: ['street_taco', 'cheesy_taco', 'crispy_chips', 'guac_chips', 'agua_fresca'],
+    starThresholds: [500, 900, 1320],
+    spawnPace: 1.00,
+    vipChance: 0.15,
+    rushHourAt: 42,
+    floorTint: { floorA: '#f8ecd6', floorB: '#efd4b0' },
+    layout: {
+      interiorStations: [
+        { x: 3, y: 3, type: 'counter' },
+        { x: 4, y: 3, type: 'chopping_board' },
+        { x: 5, y: 3, type: 'counter' },
+        { x: 6, y: 3, type: 'chopping_board' },
+        { x: 7, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
