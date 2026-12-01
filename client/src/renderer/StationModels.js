@@ -77,6 +77,10 @@ export function createStationObject(st, restaurantTheme) {
           : style === 'terracotta' ? '#c85a32'
           : style === 'marble' ? '#e6ece8'
           : style === 'diner' ? '#c83b32'
+          : style === 'lantern' ? '#8d2b24'
+          : style === 'pastel' ? '#e0679b'
+          : style === 'barrel' ? '#6b3221'
+          : style === 'gelato' ? '#0097a7'
           : '#7d4130',
         0.55,
         0.08
@@ -96,7 +100,6 @@ export function createStationObject(st, restaurantTheme) {
     root.add(cap);
 
     if (style === 'bamboo') {
-      // Zen lantern + bamboo stalks
       const lantern = new THREE.Mesh(
         new THREE.CylinderGeometry(0.20, 0.18, 0.36, 8),
         makeStd('#fff3d4', 0.3, 0.05, '#8c5a18')
@@ -111,8 +114,19 @@ export function createStationObject(st, restaurantTheme) {
       roof.position.y = 1.30;
       roof.rotation.y = Math.PI / 4;
       root.add(roof);
+    } else if (style === 'lantern') {
+      const globe = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 12, 10),
+        makeStd('#e53935', 0.35, 0.05, '#7a1210')
+      );
+      globe.scale.set(1, 1.25, 1);
+      globe.position.y = 1.12;
+      globe.castShadow = true;
+      root.add(globe);
+      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.07, 10), makeStd('#ffd147', 0.3, 0.4));
+      capTop.position.y = 1.42;
+      root.add(capTop);
     } else if (style === 'terracotta') {
-      // Fiesta potted agave / cactus
       const cactus = new THREE.Mesh(
         new THREE.CylinderGeometry(0.14, 0.16, 0.52, 10),
         makeStd('#43a047', 0.7)
@@ -127,8 +141,29 @@ export function createStationObject(st, restaurantTheme) {
       arm.position.set(0.18, 1.12, 0);
       arm.rotation.z = -0.5;
       root.add(arm);
+    } else if (style === 'barrel') {
+      const barrel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.26, 0.48, 12),
+        makeStd('#8d4925', 0.72)
+      );
+      barrel.position.y = 1.06;
+      barrel.castShadow = true;
+      root.add(barrel);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.295, 0.295, 0.06, 12), makeStd('#37474f', 0.35, 0.65));
+      band.position.y = 1.06;
+      root.add(band);
+    } else if (style === 'pastel' || style === 'gelato') {
+      const swirl = new THREE.Mesh(
+        new THREE.ConeGeometry(0.24, 0.44, 12),
+        makeStd(style === 'pastel' ? '#f48fb1' : '#80deea', 0.35)
+      );
+      swirl.position.y = 1.04;
+      swirl.castShadow = true;
+      root.add(swirl);
+      const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), makeStd('#e53935', 0.3));
+      cherry.position.y = 1.30;
+      root.add(cherry);
     } else {
-      // Potted culinary herb shrub on classic plinth
       const shrub = new THREE.Mesh(
         new THREE.DodecahedronGeometry(0.30, 0),
         makeStd(style === 'marble' ? '#4db6ac' : '#52b755', 0.65)
@@ -339,17 +374,96 @@ export function createStationObject(st, restaurantTheme) {
     glowMesh.position.set(0, 0.99, 0.39);
     root.add(glowMesh);
     itemAnchor.position.y = 1.32;
+  } else if (st.type === 'soup_pot') {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.32, 0.34, 16), makeStd('#b87333', 0.32, 0.55));
+    pot.position.y = 1.05;
+    pot.castShadow = true;
+    root.add(pot);
+    glowMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.28, 0.04, 14),
+      makeStd('#f5b82e', 0.25, 0.1, '#7a4b00')
+    );
+    glowMesh.position.y = 1.22;
+    root.add(glowMesh);
+    itemAnchor.position.y = 1.26;
+  } else if (st.type === 'pastry_oven') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.52, 0.78), makeStd('#f48fb1', 0.35, 0.18));
+    box.position.y = 1.14;
+    box.castShadow = true;
+    root.add(box);
+    glowMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.26, 0.05),
+      new THREE.MeshBasicMaterial({ color: 0xffb74d, transparent: true, opacity: 0.3 })
+    );
+    glowMesh.position.set(0, 1.12, 0.38);
+    root.add(glowMesh);
+    itemAnchor.position.y = 1.42;
+  } else if (st.type === 'smoker_grill') {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.78, 14), makeStd('#26292e', 0.45, 0.65));
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.y = 1.10;
+    barrel.castShadow = true;
+    root.add(barrel);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 10), makeStd('#37474f', 0.35, 0.7));
+    stack.position.set(0.28, 1.40, -0.14);
+    root.add(stack);
+    glowMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.10, 0.06),
+      new THREE.MeshBasicMaterial({ color: 0xff5722, transparent: true, opacity: 0.2 })
+    );
+    glowMesh.position.set(0, 1.06, 0.31);
+    root.add(glowMesh);
+    itemAnchor.position.y = 1.44;
+  } else if (st.type === 'bamboo_steamer') {
+    const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.34, 0.18, 16), makeStd('#d8a86b', 0.75, 0.04));
+    tier1.position.y = 0.97;
+    tier1.castShadow = true;
+    root.add(tier1);
+    const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.34, 0.18, 16), makeStd('#e2b87e', 0.75, 0.04));
+    tier2.position.y = 1.16;
+    tier2.castShadow = true;
+    root.add(tier2);
+    glowMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.22, 0.32, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.0 })
+    );
+    glowMesh.rotation.x = -Math.PI / 2;
+    glowMesh.position.y = 1.26;
+    root.add(glowMesh);
+    itemAnchor.position.y = 1.28;
+  } else if (st.type === 'gelato_churner') {
+    const tub = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.72), makeStd('#e0f7fa', 0.22, 0.35));
+    tub.position.y = 1.05;
+    tub.castShadow = true;
+    root.add(tub);
+    glowMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.26, 0.26, 0.05, 14),
+      new THREE.MeshBasicMaterial({ color: 0x4dd0e1, transparent: true, opacity: 0.45 })
+    );
+    glowMesh.position.y = 1.24;
+    root.add(glowMesh);
+    itemAnchor.position.y = 1.27;
   } else if (
     st.type === 'soda_machine' ||
     st.type === 'tea_brewer' ||
     st.type === 'espresso_machine' ||
     st.type === 'italian_soda_tap' ||
-    st.type === 'agua_fresca_tap'
+    st.type === 'agua_fresca_tap' ||
+    st.type === 'ramune_tap' ||
+    st.type === 'boba_bar' ||
+    st.type === 'lemonade_tap' ||
+    st.type === 'jasmine_brewer' ||
+    st.type === 'shake_blender'
   ) {
     const bodyCol = st.type === 'tea_brewer' ? '#2e5942'
       : st.type === 'espresso_machine' ? '#c97b3e'
       : st.type === 'italian_soda_tap' ? '#f06a38'
       : st.type === 'agua_fresca_tap' ? '#43a047'
+      : st.type === 'ramune_tap' ? '#0288d1'
+      : st.type === 'boba_bar' ? '#8d5a34'
+      : st.type === 'lemonade_tap' ? '#eab308'
+      : st.type === 'jasmine_brewer' ? '#a62626'
+      : st.type === 'shake_blender' ? '#ec407a'
       : '#d93832';
     const machine = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.44), makeStd(bodyCol, 0.3, 0.35));
     machine.position.set(0, 1.16, -0.14);

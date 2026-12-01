@@ -267,6 +267,11 @@ export class SceneManager {
       : restaurantId === 'sushi_bar' ? '#efe7d8'
       : restaurantId === 'taco_cantina' ? '#fce8cc'
       : restaurantId === 'pizzeria' ? '#f3e2cf'
+      : restaurantId === 'ramen_house' ? '#f4e3ce'
+      : restaurantId === 'donut_bakery' ? '#fce8f0'
+      : restaurantId === 'bbq_smokehouse' ? '#eedec9'
+      : restaurantId === 'dim_sum' ? '#f5e4d0'
+      : restaurantId === 'gelato_parlor' ? '#e1f5f8'
       : '#fae9d4';
     this.scene.background = new THREE.Color(bgHex);
 
