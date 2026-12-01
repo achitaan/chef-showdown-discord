@@ -177,6 +177,30 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv6_izakaya_island',
+    number: 6,
+    worldIndex: 2,
+    restaurantId: 'sushi_bar',
+    name: 'Izakaya Island',
+    mapTag: 'Chop Island',
+    description: 'Central dual-board sushi bar built for crisp Kappa Maki rolls alongside nigiri.',
+    menuItems: ['salmon_nigiri', 'tuna_nigiri', 'kappa_maki', 'matcha_tea'],
+    starThresholds: [450, 820, 1200],
+    spawnPace: 1.04,
+    vipChance: 0.12,
+    rushHourAt: 40,
+    floorTint: { floorA: '#ecdcc3', floorB: '#dfcaa8' },
+    layout: {
+      interiorStations: [
+        { x: 3, y: 3, type: 'counter' },
+        { x: 4, y: 3, type: 'chopping_board' },
+        { x: 5, y: 3, type: 'counter' },
+        { x: 6, y: 3, type: 'chopping_board' },
+        { x: 7, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
