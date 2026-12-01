@@ -282,6 +282,30 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv10_berry_brunch',
+    number: 10,
+    worldIndex: 3,
+    restaurantId: 'waffle_bistro',
+    name: 'Berry Brunch Island',
+    mapTag: 'Marble Island',
+    description: 'Central marble island with built-in fruit slicing for Berry Cream Waffles.',
+    menuItems: ['maple_waffle', 'berry_waffle', 'fruit_cup', 'caramel_latte'],
+    starThresholds: [480, 860, 1260],
+    spawnPace: 1.02,
+    vipChance: 0.14,
+    rushHourAt: 40,
+    floorTint: { floorA: '#f5f2ea', floorB: '#dcefe8' },
+    layout: {
+      interiorStations: [
+        { x: 3, y: 3, type: 'counter' },
+        { x: 4, y: 3, type: 'counter' },
+        { x: 5, y: 3, type: 'chopping_board' },
+        { x: 6, y: 3, type: 'counter' },
+        { x: 7, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
