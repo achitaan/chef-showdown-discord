@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RESTAURANTS } from '@shared/recipes.js';
+import { getLevelById } from '@shared/levels.js';
 import { createFoodMesh } from './FoodModels.js';
 import { createStationObject } from './StationModels.js';
 import { createChefModel, syncChefHeldMeshes } from './ChefModels.js';
@@ -219,11 +220,12 @@ export class SceneManager {
     this.shakeTimer = Math.max(this.shakeTimer, duration);
   }
 
-  setPreviewRestaurant(restaurantId, stationsList, previewChefs = []) {
+  setPreviewRestaurant(restaurantId, stationsList, previewChefs = [], levelId = null) {
     this.isPreviewMode = true;
     this.hoverRing.visible = false;
     const fakeState = {
       restaurantId,
+      levelId,
       isVersus: false,
       width: 11,
       height: 7,
@@ -232,14 +234,14 @@ export class SceneManager {
       chefs: previewChefs,
       teams: { coop: { customers: [] } },
     };
-    this._rebuildWorld(restaurantId, false, stationsList);
+    this._rebuildWorld(restaurantId, false, stationsList, levelId);
     this.latestState = fakeState;
     this._syncChefs(previewChefs, 0.016);
     this._positionCamera(fakeState);
   }
 
-  _rebuildWorld(restaurantId, isVersus, stationsList) {
-    const layoutKey = `${restaurantId}_${isVersus ? 'vs' : 'coop'}`;
+  _rebuildWorld(restaurantId, isVersus, stationsList, levelId = null) {
+    const layoutKey = `${restaurantId}_${levelId || 'default'}_${isVersus ? 'vs' : 'coop'}`;
     if (this.currentLayoutKey === layoutKey && stationsList && this.stationObjs.size === stationsList.length) {
       return;
     }
@@ -256,6 +258,7 @@ export class SceneManager {
     this.particles.clear();
 
     const theme = RESTAURANTS[restaurantId] || RESTAURANTS.burger_diner;
+    const level = levelId ? getLevelById(levelId) : null;
     const width = isVersus ? 23 : 11;
     const height = 7;
 
@@ -267,8 +270,10 @@ export class SceneManager {
       : '#fae9d4';
     this.scene.background = new THREE.Color(bgHex);
 
-    // Checkered kitchen floor
-    const floorTex = createCheckerTexture(theme.floorA, theme.floorB);
+    // Checkered kitchen floor (with per-level subtle floor tint variation!)
+    const floorA = level?.floorTint?.floorA || theme.floorA;
+    const floorB = level?.floorTint?.floorB || theme.floorB;
+    const floorTex = createCheckerTexture(floorA, floorB);
     floorTex.repeat.set(width / 2, height / 2);
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(width, height),
@@ -297,7 +302,9 @@ export class SceneManager {
     this.worldGroup.add(foundation);
 
     // Cute hanging restaurant awning + marquee sign behind customers (z = -2.8)
-    const signTex = createSignTexture(theme.name, theme.subtitle, theme.accent);
+    const signTitle = level ? `LV ${level.number} • ${level.name}` : theme.name;
+    const signSub = level ? `${theme.name} • ${level.mapTag}` : theme.subtitle;
+    const signTex = createSignTexture(signTitle, signSub, theme.accent);
     const signBoard = new THREE.Mesh(
       new THREE.BoxGeometry(isVersus ? 7.2 : 5.4, 1.35, 0.18),
       [
@@ -385,8 +392,9 @@ export class SceneManager {
     this.localPlayerId = localPlayerId;
     this.latestState = state;
 
-    const needsCamera = this.currentLayoutKey !== `${state.restaurantId}_${state.isVersus ? 'vs' : 'coop'}`;
-    this._rebuildWorld(state.restaurantId, state.isVersus, state.stations);
+    const nextKey = `${state.restaurantId}_${state.levelId || 'default'}_${state.isVersus ? 'vs' : 'coop'}`;
+    const needsCamera = this.currentLayoutKey !== nextKey;
+    this._rebuildWorld(state.restaurantId, state.isVersus, state.stations, state.levelId);
     if (needsCamera) {
       this._positionCamera(state);
     }
