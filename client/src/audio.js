@@ -5,6 +5,7 @@ const RESTAURANT_SCALES = {
   burger_diner:  [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25], // Sunny C Major Pentatonic
   sushi_bar:     [293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99], // Crisp Izakaya D Pentatonic
   waffle_bistro: [293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99], // Bouncy Cafe F/D groove
+  taco_cantina:  [329.63, 369.99, 415.30, 440.00, 493.88, 554.37, 659.25, 739.99], // Festive Cantina Fiesta groove
   pizzeria:      [246.94, 293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25], // Lively Italian tarantella vibe
 };
 
@@ -12,6 +13,7 @@ const MELODY_PATTERNS = {
   burger_diner:  [0, 2, 4, 5, 4, 2, 3, 1, 0, 4, 5, 7, 5, 4, 2, 0],
   sushi_bar:     [0, 3, 4, 5, 4, 3, 1, 2, 4, 5, 7, 5, 4, 2, 1, 0],
   waffle_bistro: [2, 4, 5, 4, 2, 0, 1, 3, 4, 6, 5, 4, 3, 2, 1, 0],
+  taco_cantina:  [0, 2, 4, 4, 5, 4, 2, 1, 0, 4, 6, 6, 7, 6, 4, 2],
   pizzeria:      [0, 2, 4, 2, 5, 4, 2, 1, 0, 3, 5, 3, 7, 5, 4, 2],
 };
 
