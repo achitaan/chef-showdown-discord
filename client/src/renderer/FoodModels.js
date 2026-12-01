@@ -655,6 +655,369 @@ export function createFoodMesh(itemId) {
       break;
     }
 
+    // === RAMEN HOUSE ===
+    case 'shoyu_ramen':
+    case 'egg_ramen':
+    case 'chashu_ramen':
+    case 'ramen_scallion':
+    case 'ramen_egg_chashu':
+    case 'ramen_egg_scallion':
+    case 'ramen_chashu_scallion':
+    case 'tonkotsu_deluxe': {
+      const darkBowl = itemId === 'tonkotsu_deluxe';
+      const bowl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.21, 0.13, 0.14, 16),
+        mat(darkBowl ? 0x263238 : 0xc62828, 0.35)
+      );
+      bowl.position.y = 0.07;
+      bowl.castShadow = true;
+      group.add(bowl);
+      const broth = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.19, 0.19, 0.02, 16),
+        mat(darkBowl ? 0xf5deb3 : 0xc77c2e, 0.25)
+      );
+      broth.position.y = 0.135;
+      group.add(broth);
+      const noods = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.024, 6, 14), mat(0xffd54f, 0.6));
+      noods.rotation.x = Math.PI / 2;
+      noods.position.y = 0.148;
+      group.add(noods);
+      if (itemId.includes('egg') || itemId === 'tonkotsu_deluxe') {
+        const eggW = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 10), mat(0xffffff, 0.4));
+        eggW.position.set(0.08, 0.155, -0.02);
+        group.add(eggW);
+        const yolk = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), mat(0xff9800, 0.35));
+        yolk.position.set(0.08, 0.168, -0.02);
+        group.add(yolk);
+      }
+      if (itemId.includes('chashu') || itemId === 'tonkotsu_deluxe') {
+        const pork = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.024, 10), mat(0x8f442a, 0.6));
+        pork.position.set(-0.08, 0.156, 0.02);
+        group.add(pork);
+      }
+      if (itemId.includes('scallion') || itemId === 'tonkotsu_deluxe') {
+        for (const [ox, oz] of [[-0.02, -0.07], [0.02, 0.07], [0, 0]]) {
+          const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.018, 8), mat(0x43a047, 0.5));
+          sc.position.set(ox, 0.165, oz);
+          group.add(sc);
+        }
+      }
+      break;
+    }
+    case 'raw_gyoza':
+    case 'crispy_gyoza': {
+      addPlate(group, 0.22);
+      const col = itemId === 'raw_gyoza' ? 0xf5e6cc : 0xe6a247;
+      for (const ox of [-0.07, 0.07]) {
+        const g = new THREE.Mesh(
+          new THREE.SphereGeometry(0.075, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          mat(col, 0.55)
+        );
+        g.scale.set(1.2, 0.9, 0.65);
+        g.position.set(ox, 0.04, 0);
+        g.castShadow = true;
+        group.add(g);
+      }
+      break;
+    }
+    case 'ramune_soda': {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.20, 14), mat(0x29b6f6, 0.2));
+      body.position.y = 0.10;
+      body.castShadow = true;
+      group.add(body);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, 0.11, 12), mat(0x81d4fa, 0.18));
+      neck.position.y = 0.25;
+      group.add(neck);
+      break;
+    }
+
+    // === DONUT BAKERY ===
+    case 'donut_dough':
+    case 'plain_donut':
+    case 'glazed_donut':
+    case 'choco_donut':
+    case 'berry_donut':
+    case 'donut_berry':
+    case 'donut_sprinkle':
+    case 'party_sprinkle_donut': {
+      addPlate(group, 0.23);
+      const baseCol = itemId === 'donut_dough' ? 0xf3d7a4 : 0xe09e48;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.052, 10, 18), mat(baseCol, 0.6));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.085;
+      ring.castShadow = true;
+      group.add(ring);
+      if (itemId !== 'donut_dough' && itemId !== 'plain_donut') {
+        const frostCol = itemId === 'choco_donut' || itemId === 'party_sprinkle_donut' ? 0x5c331c
+          : itemId === 'berry_donut' || itemId === 'donut_berry' ? 0xf06292
+          : 0xfff8ee;
+        const frost = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.044, 8, 16), mat(frostCol, 0.28));
+        frost.rotation.x = Math.PI / 2;
+        frost.position.y = 0.106;
+        group.add(frost);
+      }
+      if (itemId.includes('sprinkle')) {
+        const cols = [0xffca28, 0xec407a, 0x29b6f6, 0x66bb6a];
+        cols.forEach((c, i) => {
+          const ang = (i / cols.length) * Math.PI * 2;
+          const sp = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.018, 0.018), mat(c, 0.35));
+          sp.position.set(Math.cos(ang) * 0.11, 0.145, Math.sin(ang) * 0.11);
+          sp.rotation.y = ang;
+          group.add(sp);
+        });
+      }
+      break;
+    }
+    case 'croissant_dough':
+    case 'butter_croissant': {
+      addPlate(group, 0.22);
+      const c = new THREE.Mesh(
+        new THREE.TorusGeometry(0.10, 0.05, 8, 12, Math.PI * 1.15),
+        mat(itemId === 'croissant_dough' ? 0xf7e0ad : 0xe69e38, 0.55)
+      );
+      c.rotation.x = Math.PI / 2;
+      c.position.y = 0.085;
+      c.castShadow = true;
+      group.add(c);
+      break;
+    }
+    case 'boba_tea': {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.24, 14), mat(0xd4a373, 0.32));
+      cup.position.y = 0.12;
+      cup.castShadow = true;
+      group.add(cup);
+      const pearls = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.084, 0.055, 12), mat(0x261812, 0.35));
+      pearls.position.y = 0.032;
+      group.add(pearls);
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 8), mat(0x241c19, 0.4));
+      straw.position.set(0.02, 0.29, 0);
+      group.add(straw);
+      break;
+    }
+
+    // === BBQ SMOKEHOUSE ===
+    case 'raw_brisket':
+    case 'smoked_brisket':
+    case 'sauced_brisket': {
+      addPlate(group, 0.24);
+      const col = itemId === 'raw_brisket' ? 0xd45c5c : itemId === 'sauced_brisket' ? 0x822717 : 0x5c2414;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.075, 0.18), mat(col, 0.58));
+      slab.position.y = 0.075;
+      slab.castShadow = true;
+      group.add(slab);
+      break;
+    }
+    case 'raw_ribs':
+    case 'smoked_ribs':
+    case 'bbq_ribs':
+    case 'ribs_slaw':
+    case 'ribs_cornbread':
+    case 'pitmaster_platter': {
+      addPlate(group, 0.27);
+      const col = itemId === 'raw_ribs' ? 0xd96464 : itemId === 'smoked_ribs' ? 0x732e1a : 0x9c2b17;
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.16), mat(col, 0.42));
+      rack.position.set(itemId === 'pitmaster_platter' ? -0.04 : 0, 0.072, 0);
+      rack.castShadow = true;
+      group.add(rack);
+      for (const ox of [-0.08, 0, 0.08]) {
+        const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.21, 6), mat(0xfff3e0, 0.5));
+        bone.rotation.x = Math.PI / 2;
+        bone.position.set(ox + (itemId === 'pitmaster_platter' ? -0.04 : 0), 0.068, 0);
+        group.add(bone);
+      }
+      if (itemId === 'ribs_cornbread' || itemId === 'pitmaster_platter') {
+        const cb = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.065, 0.10), mat(0xf5b82e, 0.6));
+        cb.position.set(0.13, 0.07, -0.04);
+        group.add(cb);
+      }
+      if (itemId === 'ribs_slaw' || itemId === 'pitmaster_platter') {
+        const sl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), mat(0xa5d6a7, 0.65));
+        sl.position.set(0.11, 0.075, 0.08);
+        group.add(sl);
+      }
+      break;
+    }
+    case 'golden_cornbread': {
+      addPlate(group, 0.22);
+      const cb = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.09, 0.18), mat(0xf5b82e, 0.62));
+      cb.position.y = 0.08;
+      cb.castShadow = true;
+      group.add(cb);
+      const butter = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.06), mat(0xfff59d, 0.35));
+      butter.position.y = 0.135;
+      group.add(butter);
+      break;
+    }
+    case 'brisket_bun':
+    case 'pulled_bbq_sandwich':
+      addBurgerStack(group, { patty: true, tomato: itemId === 'pulled_bbq_sandwich' });
+      break;
+    case 'sweet_lemonade': {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.24, 14), mat(0xfdd835, 0.3));
+      cup.position.y = 0.12;
+      cup.castShadow = true;
+      group.add(cup);
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.14, 6), mat(0xffffff, 0.35));
+      straw.position.set(0.02, 0.30, 0);
+      group.add(straw);
+      break;
+    }
+
+    // === DIM SUM TEAHOUSE ===
+    case 'raw_pork_bao':
+    case 'pork_bao':
+    case 'raw_veggie_dumpling':
+    case 'veggie_dumpling':
+    case 'raw_har_gow':
+    case 'shrimp_har_gow': {
+      addPlate(group, 0.23);
+      const col = itemId.includes('veggie') ? 0xa5d6a7 : itemId.includes('har_gow') ? 0xffe0d4 : 0xfffdf7;
+      for (const [ox, oz] of [[-0.075, -0.04], [0.075, -0.04], [0, 0.075]]) {
+        const bao = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), mat(col, 0.55));
+        bao.scale.set(1.05, 0.85, 1.05);
+        bao.position.set(ox, 0.085, oz);
+        bao.castShadow = true;
+        group.add(bao);
+      }
+      break;
+    }
+    case 'raw_egg_tart':
+    case 'egg_tart': {
+      addPlate(group, 0.21);
+      const crust = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.07, 14), mat(0xe09e48, 0.6));
+      crust.position.y = 0.065;
+      crust.castShadow = true;
+      group.add(crust);
+      const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 14), mat(0xffd54f, 0.25));
+      fill.position.y = 0.10;
+      group.add(fill);
+      break;
+    }
+    case 'raw_spring_roll':
+    case 'spring_rolls': {
+      addPlate(group, 0.23);
+      const col = itemId === 'raw_spring_roll' ? 0xe6deb8 : 0xe09a36;
+      for (const oz of [-0.055, 0.055]) {
+        const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.24, 10), mat(col, 0.55));
+        roll.rotation.z = Math.PI / 2;
+        roll.position.set(0, 0.075, oz);
+        roll.castShadow = true;
+        group.add(roll);
+      }
+      break;
+    }
+    case 'raw_imperial_dim_sum':
+    case 'imperial_dim_sum': {
+      const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.20, 0.10, 16), mat(0xd4a36a, 0.72));
+      basket.position.y = 0.05;
+      basket.castShadow = true;
+      group.add(basket);
+      for (const [ox, oz, col] of [[-0.08, -0.05, 0xfffdf7], [0.08, -0.05, 0xffe0d4], [0, 0.08, 0xffd54f]]) {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 8), mat(col, 0.45));
+        b.position.set(ox, 0.125, oz);
+        group.add(b);
+      }
+      break;
+    }
+    case 'jasmine_tea': {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.19, 14), mat(0xa62626, 0.35));
+      cup.position.y = 0.095;
+      cup.castShadow = true;
+      group.add(cup);
+      const tea = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.015, 12), mat(0xe6be5c, 0.25));
+      tea.position.y = 0.19;
+      group.add(tea);
+      break;
+    }
+
+    // === GELATO & SUNDAE PARLOR ===
+    case 'waffle_cone':
+    case 'vanilla_cone':
+    case 'sprinkle_cone': {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.24, 12), mat(0xd9984a, 0.65));
+      cone.rotation.x = Math.PI;
+      cone.position.y = 0.12;
+      cone.castShadow = true;
+      group.add(cone);
+      if (itemId !== 'waffle_cone') {
+        const scoop = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), mat(0xfffdf2, 0.4));
+        scoop.position.y = 0.27;
+        scoop.castShadow = true;
+        group.add(scoop);
+      }
+      if (itemId === 'sprinkle_cone') {
+        for (const [ox, oz, col] of [[-0.06, 0.05, 0xec407a], [0.06, 0.04, 0x29b6f6], [0, -0.06, 0xffca28]]) {
+          const sp = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.018, 0.018), mat(col, 0.35));
+          sp.position.set(ox, 0.35, oz);
+          group.add(sp);
+        }
+      }
+      break;
+    }
+    case 'berry_gelato_cup':
+    case 'choco_fudge_sundae':
+    case 'banana_gelato_cup':
+    case 'choco_banana_sundae':
+    case 'choco_berry_sundae':
+    case 'berry_banana_sundae': {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.10, 0.14, 14), mat(0x00acc1, 0.35));
+      cup.position.y = 0.07;
+      cup.castShadow = true;
+      group.add(cup);
+      const scoop = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), mat(0xfffdf2, 0.42));
+      scoop.position.y = 0.18;
+      group.add(scoop);
+      if (itemId.includes('choco')) {
+        const fudge = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(0x5d4037, 0.25));
+        fudge.position.y = 0.205;
+        group.add(fudge);
+      }
+      if (itemId.includes('berry')) {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), mat(0xe53935, 0.35));
+        b.position.set(0.06, 0.25, 0.04);
+        group.add(b);
+      }
+      if (itemId.includes('banana')) {
+        const bn = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 10), mat(0xffee58, 0.45));
+        bn.position.set(-0.06, 0.24, 0.04);
+        group.add(bn);
+      }
+      break;
+    }
+    case 'grand_banana_split': {
+      const boat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.18), mat(0xffffff, 0.3));
+      boat.position.y = 0.03;
+      boat.castShadow = true;
+      group.add(boat);
+      const ban = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.30, 8), mat(0xfdd835, 0.5));
+      ban.rotation.z = Math.PI / 2;
+      ban.position.set(0, 0.075, 0.05);
+      group.add(ban);
+      for (const [ox, col] of [[-0.09, 0xfffdf2], [0, 0xf48fb1], [0.09, 0x6d4c41]]) {
+        const sc = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), mat(col, 0.42));
+        sc.position.set(ox, 0.12, -0.01);
+        sc.castShadow = true;
+        group.add(sc);
+      }
+      const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), mat(0xe53935, 0.3));
+      cherry.position.set(0, 0.20, -0.01);
+      group.add(cherry);
+      break;
+    }
+    case 'berry_milkshake': {
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.075, 0.24, 14), mat(0xf48fb1, 0.3));
+      glass.position.y = 0.12;
+      glass.castShadow = true;
+      group.add(glass);
+      const whip = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.10, 10), mat(0xffffff, 0.35));
+      whip.position.y = 0.28;
+      group.add(whip);
+      const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), mat(0xe53935, 0.3));
+      cherry.position.y = 0.34;
+      group.add(cherry);
+      break;
+    }
+
     // === SPECIAL ===
     case 'burnt': {
       addPlate(group, 0.22);
