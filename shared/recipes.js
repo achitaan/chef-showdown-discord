@@ -428,6 +428,7 @@ const COMBO_PAIRS = [
   ['wonton_wrap', 'coleslaw', 'raw_spring_roll'],
   ['bao_dough', 'coleslaw', 'raw_veggie_dumpling'],
   ['raw_har_gow', 'pork_filling', 'raw_imperial_dim_sum'],
+  ['raw_pork_bao', 'minced_shrimp', 'raw_imperial_dim_sum'],
   ['wonton_wrap', 'pork_filling', 'raw_pork_bao'],
 
   // === GELATO & SUNDAE PARLOR ===
