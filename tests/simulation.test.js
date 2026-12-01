@@ -194,11 +194,11 @@ test('Showdown PvP gives both teams identical fair orders and supports AI rivals
   assert.ok(sim.teams.blue.dishesServed >= 1, `AI Blue rival should serve at least 1 dish (got ${sim.teams.blue.dishesServed})`);
 });
 
-test('AI Sous-Chef successfully serves orders in all 4 restaurants', () => {
+test('AI Sous-Chef successfully serves orders in all 10 restaurants', () => {
   for (const restId of Object.keys(RESTAURANTS)) {
     const sim = new ChefShowdownSim({
       restaurantId: restId,
-      mode: 'coop_rush',
+      mode: 'showdown_classic',
       duration: 45,
       aiHelper: true,
       seed: 2026,
@@ -210,4 +210,109 @@ test('AI Sous-Chef successfully serves orders in all 4 restaurants', () => {
       `AI Sous-Chef should serve dishes in ${restId} (got ${sim.teams.coop.dishesServed})`
     );
   }
+});
+
+test('Discord Chef Showdown Classic mode enforces 3 patience strikes and ends cleanly on hearts_depleted', () => {
+  const sim = new ChefShowdownSim({
+    levelId: 'lv1_diner_opening',
+    mode: 'showdown_classic',
+    seed: 55,
+    players: [{ id: 'p1', name: 'ClassicChef' }],
+  });
+  assert.equal(sim.teams.coop.hearts, 3);
+  assert.equal(sim.teams.coop.maxHearts, 3);
+
+  advance(sim, 3.0);
+  // Force 3 angry walkouts
+  for (let strike = 1; strike <= 3; strike++) {
+    if (sim.teams.coop.customers.length === 0) {
+      sim._spawnCustomerForTeam('coop');
+    }
+    sim.teams.coop.customers[0].patience = 0.05;
+    advance(sim, 0.15);
+    assert.equal(sim.teams.coop.hearts, 3 - strike);
+  }
+  assert.equal(sim.phase, 'finished');
+  assert.equal(sim.finishReason, 'hearts_depleted');
+});
+
+test('Instant Auto-Combine on pickup, Auto-Prep chopping while walking away, Double-Serve bonus, Showtime Fever, and Top Chef Podium', () => {
+  const sim = new ChefShowdownSim({
+    levelId: 'lv1_diner_opening',
+    mode: 'showdown_classic',
+    seed: 88,
+    players: [
+      { id: 'p1', name: 'TopChef' },
+      { id: 'p2', name: 'HelperChef' },
+    ],
+  });
+  advance(sim, 3.0);
+
+  const chef = sim.chefs.get('p1');
+  const stations = [...sim.stations.values()];
+  const cheeseCrate = stations.find((s) => s.type === 'crate' && s.item === 'cheese');
+  const board = stations.find((s) => s.type === 'chopping_board');
+
+  // 1. Instant Auto-Combine on crate pickup: holding classic_burger + clicking cheese crate -> cheeseburger!
+  chef.hands = ['classic_burger', null];
+  assert.ok(sim.queueStationAction('p1', cheeseCrate.id, true));
+  advance(sim, 3.5);
+  assert.equal(chef.hands[0], 'cheeseburger', 'Picking up cheese while holding classic_burger must auto-combine');
+
+  // 2. Auto-Prep Chopping while chef taps away to walk on the floor!
+  chef.hands = ['lettuce', null];
+  assert.ok(sim.queueStationAction('p1', board.id, true));
+  advance(sim, 3.0);
+  // Walk away mid-chop (or right after placing) via tap-to-walk floor command!
+  if (board.item === 'lettuce') {
+    assert.ok(sim.queueWalkTile('p1', 5, 2));
+    assert.equal(board.state, 'chopping', 'Board must stay in Auto-Prep chopping state when chef sprints away');
+    advance(sim, 3.5);
+    assert.equal(board.item, 'chopped_lettuce', 'Auto-Prep board should finish chopping lettuce automatically');
+    assert.equal(board.state, 'idle');
+  } else {
+    // Chef stood long enough to finish with 2x boost
+    assert.equal(chef.hands[0], 'chopped_lettuce');
+  }
+
+  // 3. Double-Serve Bonus (+$35) & Showtime Fever (5x streak) + Top Chef Podium!
+  let feverEmitted = false;
+  let doubleServeEmitted = false;
+  const win0 = stations.find((s) => s.type === 'serve_window' && s.slotIndex === 0);
+
+  for (let i = 0; i < 5; i++) {
+    sim.teams.coop.customers = [{
+      id: 900 + i,
+      team: 'coop',
+      slotIndex: 0,
+      x: 2.5,
+      y: -0.65,
+      species: 'cat',
+      name: 'Mochi',
+      vip: false,
+      items: i === 0
+        ? [{ itemId: 'classic_burger', served: false }, { itemId: 'soda', served: false }]
+        : [{ itemId: 'soda', served: false }],
+      patience: 45,
+      maxPatience: 45,
+      spawnedAt: sim.elapsedTime,
+    }];
+    chef.hands = i === 0 ? ['classic_burger', 'soda'] : ['soda', null];
+    chef.x = 2.5;
+    chef.y = 1.5;
+    sim._tryServeAtWindow(chef, win0);
+    const snap = sim.getSnapshot();
+    if (snap.events.some((e) => e.type === 'double_serve')) doubleServeEmitted = true;
+    if (snap.events.some((e) => e.type === 'showtime_fever')) feverEmitted = true;
+  }
+
+  assert.equal(doubleServeEmitted, true, 'Serving 2 dishes in one counter stop must trigger double_serve bonus');
+  assert.equal(feverEmitted, true, 'Reaching 5x streak must trigger showtime_fever');
+  assert.equal(sim.teams.coop.feverActive, true);
+  assert.equal(chef.stats.doubleServes, 1);
+
+  const finalSnap = sim.getSnapshot();
+  assert.equal(finalSnap.topChefId, 'p1', 'Top earner should wear the #1 Crown');
+  assert.equal(finalSnap.podium[0].id, 'p1');
+  assert.ok(finalSnap.podium[0].cashEarned > 0);
 });

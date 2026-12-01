@@ -1,50 +1,45 @@
 # 🍳 Chef Showdown — Discord Activity & Multiplayer 3D Cooking Game
 
-A faithful, high-craft recreation of Discord's beloved **Chef Showdown** (originally by Mojiworks) built for fun solo play, browser play with friends, and native **Discord Activities** inside Voice Channels — expanded with a **20-level Culinary World Campaign** across **5 distinct restaurants**!
+An authentic, high-craft recreation of Discord's beloved **Chef Showdown** (originally by Mojiworks) built for fun solo play, browser play with friends, and native **Discord Activities** inside Voice Channels — featuring **120 handcrafted levels across 10 culinary worlds (`360★`)**!
 
-## ✨ Features
+## ✨ Authentic Discord Chef Showdown Gameplay
 
-- **20 Handcrafted Campaign Levels across 5 Culinary Worlds (60★ Total)** — Every level has its own unique interior map geometry, floor palette, themed 3D props (diner columns, bamboo zen lanterns, marble planters, terracotta cacti, stone pillars), progressive menu, VIP pacing, and 3-star score thresholds, playable in **Co-op Rush**, **Endless Shift**, and mirrored **Showdown PvP**!
-- **3D Isometric Stylized Kitchens (Three.js)** — Warm sunlit kitchens with checkered floors, sizzling grills, deep fryers, animated chopping boards, rice cookers, waffle irons, Agua Fresca taps, domed brick pizza ovens, fire hazards, and particle effects.
-- **3 Game Modes**:
-  - **Co-op Rush** — Beat the clock (1:30 / 2:30 / 3:00) with escalating combos (`x1` → `x4 FEVER!`) and Rush Hour 2x Tips!
-  - **Endless Shift** — Survive endless waves with 3 Kitchen Hearts and spend earned coins in the between-wave **Upgrade Shop** (Turbo Sneakers, Pro Appliances, Razor Knives, Non-Stick Coating, Cozy Music, Golden Tip Jar, VIP Apology Cake).
-  - **Showdown PvP** — Head-to-head Team Chili vs Team Berry in mirrored side-by-side kitchens with identical synchronized orders, live Tug-of-War scoreboard, and earnable **Showdown Power-Ups** (Turbo Rush, Flash Cook, Impatient VIP, Chili Smoke).
-- **Signature Action-Queue + Direct Controls**:
-  - **Click / Tap Stations & Customers** to chain up to **4 queued actions** with smart grid pathfinding and glowing numbered markers!
-  - **WASD / Arrow Keys + Space/E + Shift Dash + C Combine + Q Swap** work seamlessly alongside mouse/touch!
-  - **2-Hand Carry System** with Smart 1-Tap Appliance Swap (grab cooked patty & drop raw patty in one click!).
-- **8 Adorable Animal Chefs & 5 Hats** — Starring **Ricky Raccoon**, Felix Fox, Mochi Cat, Biscuit Pup, Barnaby Bear, Pip Bunny, Wasabi Frog, and Bao Panda.
-- **Built-In AI Sous-Chef & Rival Bot** — Toggle an AI partner for solo/duo shifts or battle an AI rival team in Solo Showdown PvP across all 20 levels!
-- **Spectator Mode & Live Cheer Emotes** — Up to **15 participants** per kitchen (up to 8 active chefs + spectators cheering live emotes).
-- **Discord Embedded App SDK (`@discord/embedded-app-sdk`) + Persistent Server Leaderboards** — Auto-joins Voice Channel members into the same room with real Discord names & avatars, plus Global, Solo, and Top Server leaderboards.
+Unlike Overcooked's manual plate-juggling and rigid button mashing, this edition captures the snappy, social, tap-first flow of **Discord's Chef Showdown**:
+
+- **Chef Showdown Classic Mode (Default)**:
+  - Rack up maximum **Cash (`$`) & Speed Tips** (`+$145`, `+$35 TIP`) before **3 angry customers walk out** (`❤️ ❤️ ❤️` Customer Patience Strikes)!
+  - **Live `#1 Top Chef` Crown & 3-Step Winner Podium**: Every chef's individual `$` earnings are tracked live on their 3D nameplate (*"Who's the Best Chef?"*) and celebrated on an end-of-match **3-Step Podium**!
+- **Tap-First Flow & Zero Clunkiness**:
+  - **Tap Stations, Customers, OR Floor Tiles** to queue up to **4 actions** with smart grid pathfinding — or drive directly with **WASD / Arrows + Space + Shift Dash**.
+  - **Instant Auto-Combine on Pickup**: Tap compatible ingredients in sequence (e.g., Bun → Cooked Patty → Cheese → Sliced Veggies) and they merge right in your hands automatically!
+  - **Auto-Prep Chopping with `⚡ 2x CHOP` Boost**: Drop veggies, fish, or meat on a Chopping Board and sprint away to multitask — boards keep prepping automatically at `0.65x`, or stay beside them for **`2x` active chef speed**!
+  - **Double-Serve Bonus (`⚡ DOUBLE SERVE +$35!`)**: Deliver 2 matching dishes in a single counter stop for instant bonus cash & confetti!
+  - **Showtime Fever (`5x Streak`)**: Chain 5 happy customers (4x on Fever Express shifts) to trigger golden **⚡ SHOWTIME FEVER!** — boosting chef sprint speed by `+22%`, accelerating upbeat kitchen music, and multiplying Cash payouts!
+  - **Expressive Customer Moods** (`😊` / `🙂` / `😠` / `🤬`) on tickets & 3D bubbles + cash-register *ka-ching!* audio feedback.
+- **4 Game Modes**:
+  1. **Chef Showdown** *(Discord Classic)* — 3 Customer Patience Strikes + Cash & Tips economy + Showtime Fever.
+  2. **Timed Blitz** *(Speed Run)* — Beat the clock (1:30 / 2:30 / 3:00) chasing 3★ Cash records.
+  3. **Endless Shift** *(Upgrades)* — Survive endless waves with 3 Hearts and spend Cash in the between-wave **Upgrade Shop**.
+  4. **Showdown PvP** *(Team Battle)* — Mirrored side-by-side Team Chili vs Team Berry kitchens with identical fair order streams, live Tug-of-War Cash bar, and earnable Power-Ups (`Turbo Rush`, `Flash Cook`, `Impatient VIP`, `Chili Smoke`).
 
 ---
 
-## 🗺️ 20-Level World Campaign
+## 🌍 120-Level Campaign across 10 Culinary Worlds (`360★` Total)
 
-| World | Lv | Level Name | Map Layout | Featured Dishes |
-| :--- | :---: | :--- | :--- | :--- |
-| **1. Burger Diner** | 1 | Diner Opening | Open Floor | Classic Burger, Crispy Fries, Fizzy Soda |
-| | 2 | Rush Hour Counter | Center Island | + Cheeseburger |
-| | 3 | Double-Decker Alley | Twin Columns | + Veggie Burger |
-| | 4 | Highway Drive-Thru | Diagonal Split (3 Grills) | + Deluxe Burger |
-| **2. Sushi Bar** | 5 | Bamboo Counter | Open Izakaya | Salmon Nigiri, Tuna Nigiri, Matcha Tea |
-| | 6 | Izakaya Island | Chop Island | + Kappa Maki |
-| | 7 | Koi Courtyard | Zen Lantern Pillars | + Avocado Maki |
-| | 8 | Omakase Grand Bar | U-Bar Master (3 Cookers) | + Dragon Roll |
-| **3. Waffle Bistro** | 9 | Morning Sun Cafe | Sunny Floor | Maple Waffle, Fresh Fruit Cup, Caramel Latte |
-| | 10 | Berry Brunch Island | Marble Island | + Berry Cream Waffle |
-| | 11 | Patisserie Maze | S-Curve Bars | + Choco Banana Waffle |
-| | 12 | Royal Tea Party | Cross Banquet (4 Irons) | + Royal Sundae Waffle |
-| **4. Taco Cantina** | 13 | Street Food Cart | Open Cart | Street Taco, Tortilla Chips, Lime Agua Fresca |
-| | 14 | Plaza Fiesta | Cantina Bar | + Cheesy Taco, Chips & Guac |
-| | 15 | Salsa Express | Split Express Lane | + Fiesta Taco |
-| | 16 | Midnight Mercado | Diamond Plaza (3 Grills) | + Supreme Taco |
-| **5. Brick Oven Pizzeria** | 17 | Corner Slice Shop | Open Hearth | Cheesy Garlic Bread, Margherita Pizza, Italian Soda |
-| | 18 | Trattoria Hearth | Dough Island | + Pepperoni Pizza |
-| | 19 | Nonna's Kitchen | Twin Benches | + Garden Veggie Pizza |
-| | 20 | Grand Chef Finale | Master Arena (4 Ovens) | + Supreme Pizza |
+Explore **3 progressive campaign tiers** with **16 distinct kitchen map architectures** and **8 Discord Chef Showdown shift modifiers** (`Classic Shift`, `⚡ Turbo Service`, `👑 VIP Gala`, `🔥 Dinner Rush`, `💰 Big Tippers`, `🎯 Fever Express`, `🌶️ Double Heat`, `🏆 Showdown Crown`):
+
+| # | Culinary World | Tour (Lv 1–40) | Pro (Lv 41–80) | Master (Lv 81–120) | Signature Appliances & Dishes |
+| :-: | :--- | :---: | :---: | :---: | :--- |
+| 1 | **Burger Diner** | Lv 1–4 | Lv 41–44 | Lv 81–84 | Grills, Fryers, Soda Tap • Deluxe Burger, Crispy Fries |
+| 2 | **Sushi Bar** | Lv 5–8 | Lv 45–48 | Lv 85–88 | Rice Cookers, Matcha Brewer • Salmon Nigiri, Dragon Roll |
+| 3 | **Waffle Bistro** | Lv 9–12 | Lv 49–52 | Lv 89–92 | Waffle Irons, Espresso Bar • Berry & Royal Sundae Waffles |
+| 4 | **Taco Cantina** | Lv 13–16 | Lv 53–56 | Lv 93–96 | Grills, Fryers, Agua Fresca • Supreme Taco, Chips & Guac |
+| 5 | **Brick Oven Pizzeria** | Lv 17–20 | Lv 57–60 | Lv 97–100 | Wood-Fired Brick Ovens • Pepperoni, Veggie & Supreme Pizza |
+| 6 | **Ramen House** *(New)* | Lv 21–24 | Lv 61–64 | Lv 101–104 | Soup Pots, Gyoza Grills, Ramune • Shoyu & Tonkotsu Deluxe |
+| 7 | **Donut Bakery** *(New)* | Lv 25–28 | Lv 65–68 | Lv 105–108 | Fryers, Pastry Ovens, Boba Bar • Glazed, Berry & Party Donuts |
+| 8 | **BBQ Smokehouse** *(New)* | Lv 29–32 | Lv 69–72 | Lv 109–112 | Hickory Smokers, Lemonade Tap • Smoked Brisket, Pitmaster Platter |
+| 9 | **Dim Sum Teahouse** *(New)* | Lv 33–36 | Lv 73–76 | Lv 113–116 | Bamboo Steamers, Jasmine Tea • Pork Bao, Har Gow, Imperial Dim Sum |
+| 10 | **Gelato Parlor** *(New)* | Lv 37–40 | Lv 77–80 | Lv 117–120 | Gelato Churners, Shake Blender • Sprinkle Cone, Grand Banana Split |
 
 ---
 
@@ -56,7 +51,7 @@ npm run dev
 ```
 
 - Open `http://localhost:5173` (or run production build: `npm run build && npm start` and open `http://localhost:3000`).
-- Pick any of the **20 levels** across the 5 World tabs, then click **PLAY LV X** for instant solo play or click **Create Friends Room** and share the 4-letter code / invite link!
+- Filter across **All 10 Worlds**, **Tour / Pro / Master Tiers**, or search by level number/name — click **PLAY LV X** for instant solo play (with optional 🤖 **AI Sous-Chef Helper**) or click **Create Friends Room** and share the 4-letter code / invite link!
 
 ---
 
@@ -76,14 +71,9 @@ npm run dev
    npm start
    ```
 4. **Expose via HTTPS & Map URLs**:
-   - Host the included `Dockerfile` on Railway, Render, Fly.io, or Cloud Run — **or** for instant local testing with friends, run a quick Cloudflare Tunnel:
-     ```bash
-     cloudflared tunnel --url http://localhost:3000
-     ```
-   - In Discord Developer Portal → **Activities → URL Mappings**, map prefix `/` to your HTTPS tunnel/host domain (without `https://`, e.g. `your-app.up.railway.app`).
-   - Both `/api/*` + `/.proxy/api/*` and `/ws` + `/.proxy/ws` are pre-wired on the server!
-5. **Launch in Discord**:
-   - Join any Voice Channel on your test server, click the **Rocket (Start an Activity)** icon, select **Chef Showdown**, and cook with your friends!
+   - Host the included `Dockerfile` on Railway, Render, Fly.io, or Cloud Run — **or** run a quick Cloudflare Tunnel (`cloudflared tunnel --url http://localhost:3000`).
+   - In Discord Developer Portal → **Activities → URL Mappings**, map prefix `/` to your HTTPS domain. Both `/api/*` + `/.proxy/api/*` and `/ws` + `/.proxy/ws` are pre-wired on the server!
+5. **Jump into Voice Chat & Cook!** Click the **Rocket** icon in any Discord Voice Channel and launch **Chef Showdown** together!
 
 ---
 
@@ -93,4 +83,4 @@ npm run dev
 npm test
 ```
 
-Verifies all 20 campaign levels (unique geometry, zero overlap, full BFS station reachability, mirrored Versus parity, Taco Cantina & multi-step recipes, AI Sous-Chef playability across all 20 maps, and live multiplayer WebSocket rooms).
+Audits all **120 campaign levels** (unique names/IDs, 10 worlds, 3 tiers, zero station overlaps, 100% BFS floor & station reachability, mirrored Versus parity, AI Sous-Chef playability across every single level), all **Discord Chef Showdown** mechanics (3-heart Classic strikes, Instant Auto-Combine, Auto-Prep chopping, Double-Serve bonus, Showtime Fever, Top Chef Podium), and live WebSocket multiplayer rooms.

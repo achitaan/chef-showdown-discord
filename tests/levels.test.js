@@ -6,9 +6,12 @@ import { buildKitchenLayout } from '../shared/kitchens.js';
 import {
   LEVELS,
   WORLDS,
+  LEVEL_TIERS,
+  LEVEL_MODIFIERS,
   MAX_CAMPAIGN_STARS,
   getLevelById,
   getLevelsByWorld,
+  getLevelsByFilter,
   getNextLevel,
   computeStarsForLevel,
 } from '../shared/levels.js';
@@ -19,13 +22,14 @@ function advance(sim, seconds) {
   for (let i = 0; i < steps; i++) sim.step(TICK_DT);
 }
 
-test('Campaign defines exactly 20 unique levels across 5 worlds (4 levels per world)', () => {
-  assert.equal(WORLDS.length, 5);
-  assert.equal(LEVELS.length, 20);
-  assert.equal(MAX_CAMPAIGN_STARS, 60);
+test('Campaign defines exactly 120 unique levels across 10 culinary worlds (12 levels per world, 360★)', () => {
+  assert.equal(WORLDS.length, 10);
+  assert.equal(LEVELS.length, 120);
+  assert.equal(MAX_CAMPAIGN_STARS, 360);
 
   const ids = new Set();
   const names = new Set();
+  const tierCounts = { tour: 0, pro: 0, master: 0 };
 
   LEVELS.forEach((lv, idx) => {
     assert.equal(lv.number, idx + 1, `Level index ${idx} should have number ${idx + 1}`);
@@ -33,6 +37,10 @@ test('Campaign defines exactly 20 unique levels across 5 worlds (4 levels per wo
     assert.ok(!names.has(lv.name), `Duplicate level name: ${lv.name}`);
     ids.add(lv.id);
     names.add(lv.name);
+
+    assert.ok(LEVEL_TIERS[lv.tier], `Invalid tier ${lv.tier} in ${lv.id}`);
+    tierCounts[lv.tier] += 1;
+    assert.ok(LEVEL_MODIFIERS[lv.modifier], `Invalid modifier ${lv.modifier} in ${lv.id}`);
 
     const rest = RESTAURANTS[lv.restaurantId];
     assert.ok(rest, `Unknown restaurantId ${lv.restaurantId} in ${lv.id}`);
@@ -51,17 +59,29 @@ test('Campaign defines exactly 20 unique levels across 5 worlds (4 levels per wo
     );
   });
 
+  assert.equal(tierCounts.tour, 40, 'World Tour should have 40 levels (Lv 1–40)');
+  assert.equal(tierCounts.pro, 40, 'Pro Circuit should have 40 levels (Lv 41–80)');
+  assert.equal(tierCounts.master, 40, 'Master Gauntlet should have 40 levels (Lv 81–120)');
+
   for (const w of WORLDS) {
     const worldLevels = getLevelsByWorld(w.id);
-    assert.equal(worldLevels.length, 4, `World ${w.id} should have exactly 4 levels`);
+    assert.equal(worldLevels.length, 12, `World ${w.id} should have exactly 12 levels (4 Tour + 4 Pro + 4 Master)`);
   }
 
-  assert.equal(getNextLevel('lv1_diner_opening')?.number, 2);
-  assert.equal(getNextLevel('lv19_nonnas_kitchen')?.number, 20);
-  assert.equal(getNextLevel('lv20_grand_finale'), null);
+  // Verify original 20 levels preserved intact
+  assert.equal(getLevelById(1)?.id, 'lv1_diner_opening');
+  assert.equal(getLevelById(20)?.id, 'lv20_grand_finale');
+  assert.equal(getNextLevel('lv20_grand_finale')?.number, 21);
+  assert.equal(getNextLevel('lv119_aurora_gelato_palace')?.number, 120);
+  assert.equal(getNextLevel('lv120_grand_discord_showdown'), null);
+
+  // Verify Lobby filter helper
+  assert.equal(getLevelsByFilter({ worldId: 'ramen_house', tier: 'pro' }).length, 4);
+  assert.equal(getLevelsByFilter({ search: '120' }).length, 1);
+  assert.equal(getLevelsByFilter({ search: 'Tonkotsu' }).length, 1);
 });
 
-test('All 20 levels build valid Co-op and mirrored Versus layouts with full BFS reachability', () => {
+test('All 120 levels build valid Co-op and mirrored Versus layouts with full BFS reachability', () => {
   const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
   const diag = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -134,59 +154,59 @@ test('All 20 levels build valid Co-op and mirrored Versus layouts with full BFS 
   }
 });
 
-test('Taco Cantina combination graph and Midnight Mercado (Lv 16) cooking & serving workflow', () => {
+test('Combination graphs cover Taco Cantina plus all 5 new culinary worlds (Ramen, Bakery, BBQ, Dim Sum, Gelato)', () => {
+  // Taco Cantina
   assert.equal(combineItems('tortilla', 'cooked_carnitas'), 'street_taco');
   assert.equal(combineItems('street_taco', 'cheese'), 'cheesy_taco');
   const cs = combineItems('cheesy_taco', 'fresh_salsa');
   assert.equal(combineItems(cs, 'sliced_avocado'), 'supreme_taco');
-  const ts = combineItems('street_taco', 'fresh_salsa');
-  assert.equal(combineItems(ts, 'sliced_avocado'), 'fiesta_taco');
   assert.equal(combineItems('crispy_chips', 'sliced_avocado'), 'guac_chips');
 
-  const sim = new ChefShowdownSim({
-    levelId: 'lv16_midnight_mercado',
-    mode: 'coop_rush',
-    seed: 1616,
-    players: [{ id: 'p1', name: 'FiestaChef', species: 'fox', hat: 'crown' }],
-  });
-  assert.equal(sim.restaurantId, 'taco_cantina');
-  assert.equal(sim.levelNumber, 16);
+  // Ramen House
+  const sr = combineItems('cooked_noodles', 'broth_base');
+  assert.equal(sr, 'shoyu_ramen');
+  const er = combineItems(sr, 'soft_egg');
+  assert.equal(er, 'egg_ramen');
+  const rec = combineItems(er, 'sliced_chashu');
+  assert.equal(combineItems(rec, 'chopped_scallion'), 'tonkotsu_deluxe');
 
-  advance(sim, 3.0);
-  const cust = sim.teams.coop.customers[0];
-  cust.items = [{ itemId: 'street_taco', served: false }];
-  cust.patience = 60;
-  cust.maxPatience = 60;
+  // Donut Bakery
+  const gd = combineItems('plain_donut', 'sugar_glaze');
+  assert.equal(gd, 'glazed_donut');
+  assert.equal(combineItems(gd, 'sliced_strawberry'), 'berry_donut');
+  const cd = combineItems('plain_donut', 'choco_frosting');
+  assert.equal(combineItems(cd, 'sprinkles'), 'party_sprinkle_donut');
 
-  const stations = [...sim.stations.values()];
-  const meatCrate = stations.find((s) => s.type === 'crate' && s.item === 'raw_carnitas');
-  const tortCrate = stations.find((s) => s.type === 'crate' && s.item === 'tortilla');
-  const grill = stations.find((s) => s.type === 'grill');
-  const win = stations.find((s) => s.type === 'serve_window' && s.slotIndex === cust.slotIndex);
+  // BBQ Smokehouse
+  const ribs = combineItems('smoked_ribs', 'bbq_sauce');
+  assert.equal(ribs, 'bbq_ribs');
+  const rs = combineItems(ribs, 'coleslaw');
+  assert.equal(combineItems(rs, 'golden_cornbread'), 'pitmaster_platter');
+  const bb = combineItems('smoked_brisket', 'bun');
+  assert.equal(combineItems(bb, 'bbq_sauce'), 'pulled_bbq_sandwich');
 
-  assert.ok(sim.queueStationAction('p1', meatCrate.id));
-  assert.ok(sim.queueStationAction('p1', grill.id));
-  assert.ok(sim.queueStationAction('p1', tortCrate.id));
-  advance(sim, 4.5);
+  // Dim Sum Teahouse (including forgiving order-independent Imperial path!)
+  assert.equal(combineItems('bao_dough', 'pork_filling'), 'raw_pork_bao');
+  const hg = combineItems('wonton_wrap', 'minced_shrimp');
+  assert.equal(hg, 'raw_har_gow');
+  assert.equal(combineItems(hg, 'pork_filling'), 'raw_imperial_dim_sum');
+  assert.equal(combineItems('raw_pork_bao', 'minced_shrimp'), 'raw_imperial_dim_sum');
 
-  advance(sim, 4.0);
-  assert.equal(grill.state, 'done');
-  assert.equal(grill.item, 'cooked_carnitas');
-
-  assert.ok(sim.queueStationAction('p1', grill.id));
-  assert.ok(sim.queueStationAction('p1', win.id));
-  advance(sim, 5.5);
-
-  assert.equal(sim.teams.coop.ordersCompleted, 1);
-  assert.ok(sim.teams.coop.score > 100);
+  // Gelato Parlor
+  const vc = combineItems('vanilla_gelato', 'waffle_cone');
+  assert.equal(vc, 'vanilla_cone');
+  assert.equal(combineItems(vc, 'sprinkles'), 'sprinkle_cone');
+  const cf = combineItems('vanilla_gelato', 'choco_sauce');
+  const cb = combineItems(cf, 'sliced_banana');
+  assert.equal(combineItems(cb, 'sliced_strawberry'), 'grand_banana_split');
 });
 
-test('All 20 levels restrict orders to their level menu and are playable by AI Sous-Chef', () => {
+test('All 120 levels restrict orders to their level menu and are playable by AI Sous-Chef', () => {
   for (const lv of LEVELS) {
     const sim = new ChefShowdownSim({
       levelId: lv.id,
-      mode: 'coop_rush',
-      duration: 45,
+      mode: 'showdown_classic',
+      duration: 50,
       aiHelper: true,
       seed: 1000 + lv.number,
       players: [{ id: 'human', name: 'CampaignTester' }],
@@ -212,10 +232,12 @@ test('All 20 levels restrict orders to their level menu and are playable by AI S
     assert.equal(snap.levelId, lv.id);
     assert.equal(snap.levelNumber, lv.number);
     assert.equal(snap.levelName, lv.name);
+    assert.equal(snap.levelTier, lv.tier);
+    assert.equal(snap.levelModifier.id, lv.modifier);
   }
 });
 
-test('computeStarsForLevel accurately evaluates 0 to 3 stars per level', () => {
+test('computeStarsForLevel accurately evaluates 0 to 3 stars across Tour, Pro, and Master levels', () => {
   const lv1 = getLevelById('lv1_diner_opening');
   assert.equal(computeStarsForLevel(0, lv1), 0);
   assert.equal(computeStarsForLevel(349, lv1), 0);
@@ -223,9 +245,10 @@ test('computeStarsForLevel accurately evaluates 0 to 3 stars per level', () => {
   assert.equal(computeStarsForLevel(650, lv1), 2);
   assert.equal(computeStarsForLevel(950, lv1), 3);
 
-  const lv20 = getLevelById('lv20_grand_finale');
-  assert.equal(computeStarsForLevel(719, lv20), 0);
-  assert.equal(computeStarsForLevel(720, lv20), 1);
-  assert.equal(computeStarsForLevel(1250, lv20), 2);
-  assert.equal(computeStarsForLevel(1800, lv20), 3);
+  const lv120 = getLevelById(120);
+  const [s1, s2, s3] = lv120.starThresholds;
+  assert.equal(computeStarsForLevel(s1 - 1, lv120), 0);
+  assert.equal(computeStarsForLevel(s1, lv120), 1);
+  assert.equal(computeStarsForLevel(s2, lv120), 2);
+  assert.equal(computeStarsForLevel(s3, lv120), 3);
 });

@@ -247,24 +247,26 @@ export class HudUI {
           }).join('')}
         </div>
 
-        <!-- CENTER CLOCK + LEVEL + SHOWTIME FEVER + HEARTS -->
+        <!-- CENTER CLOCK + HEARTS + LEVEL + SHOWTIME FEVER -->
         <div class="hud-center-cluster">
-          <div class="clock-pill ${state.rushHourActive ? 'rush' : ''} ${feverActive ? 'fever-glow' : ''}">
-            ${state.mode === 'endless' ? `<span class="wave-tag">WAVE ${state.wave}</span>` : ''}
-            <span class="clock-time">${formatClock(state.timeRemaining)}</span>
-            ${state.rushHourActive ? `<span class="rush-tag">🔥 RUSH 2x</span>` : ''}
+          <div class="hud-clock-row">
+            <div class="clock-pill ${state.rushHourActive ? 'rush' : ''} ${feverActive ? 'fever-glow' : ''}">
+              ${state.mode === 'endless' ? `<span class="wave-tag">WAVE ${state.wave}</span>` : ''}
+              <span class="clock-time">${formatClock(state.timeRemaining)}</span>
+              ${state.rushHourActive ? `<span class="rush-tag">🔥 RUSH 2x</span>` : ''}
+            </div>
+            ${showHearts ? `
+              <div class="hearts-pill" title="Customer patience strikes remaining">
+                ${Array.from({ length: myTeam.maxHearts }).map((_, i) => `<span class="${i < myTeam.hearts ? 'heart-on' : 'heart-off'}">❤️</span>`).join('')}
+                ${state.mode === 'endless' ? `<span class="coins-tag">💰 $${myTeam.coins}</span>` : ''}
+              </div>
+            ` : ''}
           </div>
           <div class="hud-meta-pills">
             ${levelBannerText ? `<div class="hud-level-pill">${esc(levelBannerText)}</div>` : ''}
             ${mod ? `<div class="hud-mod-pill" style="background:${mod.color}" title="${esc(mod.desc)}">${esc(mod.badge)}</div>` : ''}
           </div>
           ${feverActive ? `<div class="fever-banner-pill">⚡ SHOWTIME FEVER! • +22% SPEED &amp; BONUS CASH</div>` : ''}
-          ${showHearts ? `
-            <div class="hearts-pill" title="Customer patience strikes remaining">
-              ${Array.from({ length: myTeam.maxHearts }).map((_, i) => `<span class="${i < myTeam.hearts ? 'heart-on' : 'heart-off'}">❤️</span>`).join('')}
-              ${state.mode === 'endless' ? `<span class="coins-tag">💰 $${myTeam.coins}</span>` : `<span class="strikes-lbl">STRIKES</span>`}
-            </div>
-          ` : ''}
           ${versusBarHtml}
         </div>
 

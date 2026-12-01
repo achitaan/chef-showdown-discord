@@ -115,74 +115,95 @@ async function main() {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 
   try {
-    // 1. Load 20-Level Campaign Lobby
+    // 1. Load 120-Level / 10-World Campaign Lobby
     await cdp.send('Page.navigate', { url: appUrl });
-    await sleep(1600);
+    await sleep(1700);
     const lobbyAudit = await cdp.eval(`({
       levelCards: document.querySelectorAll('.level-card').length,
       worldTabs: document.querySelectorAll('.world-tab').length,
+      tierPills: document.querySelectorAll('.tier-pill').length,
+      modeCards: document.querySelectorAll('.mode-card').length,
+      activeMode: document.querySelector('.mode-card.active')?.dataset?.mode,
       starPill: document.querySelector('.star-counter-pill')?.textContent?.trim(),
     })`);
-    console.log('20-Level Lobby audit:', lobbyAudit);
-    if (lobbyAudit.levelCards !== 20 || lobbyAudit.worldTabs !== 6) {
-      throw new Error('Expected 20 level cards and 6 world filter tabs, got ' + JSON.stringify(lobbyAudit));
+    console.log('120-Level Lobby audit:', lobbyAudit);
+    if (lobbyAudit.levelCards !== 120 || lobbyAudit.worldTabs !== 11 || lobbyAudit.tierPills !== 4 || lobbyAudit.modeCards !== 4 || lobbyAudit.activeMode !== 'showdown_classic') {
+      throw new Error('Unexpected lobby audit: ' + JSON.stringify(lobbyAudit));
     }
-    await cdp.screenshot('10_lobby_20_levels');
+    await cdp.screenshot('20_lobby_120_levels');
 
-    // 2. Filter to Taco Cantina world & preview Level 16 — Midnight Mercado
-    await cdp.eval(`document.querySelector('[data-world="taco_cantina"]').click()`);
+    // 2. Filter to Ramen House & launch Level 24 — Tonkotsu Grand Hall (Discord Classic + AI Sous-Chef)
+    await cdp.eval(`document.querySelector('[data-world="ramen_house"]').click()`);
     await sleep(300);
-    await cdp.eval(`document.querySelector('[data-level="lv16_midnight_mercado"]').click()`);
-    await sleep(600);
-    await cdp.screenshot('11_lobby_taco_cantina');
-
-    // 3. Enable AI Sous-Chef & launch Level 16 — Midnight Mercado (Taco Cantina)
+    await cdp.eval(`document.querySelector('[data-level="lv24_tonkotsu_grand_hall"]').click()`);
+    await sleep(450);
     await cdp.eval(`
       const cb = document.getElementById('ai-helper-toggle');
       if (cb && !cb.checked) cb.click();
     `);
     await sleep(250);
     await cdp.eval(`document.querySelector('[data-action="start-game"]').click()`);
-    await sleep(4200);
-    await cdp.screenshot('12_gameplay_lv16_taco_cantina');
+    await sleep(4800);
+    const hudAudit = await cdp.eval(`({
+      scoreText: document.querySelector('.score-val')?.textContent?.trim(),
+      heartsCount: document.querySelectorAll('.hearts-pill .heart-on').length,
+      levelPill: document.querySelector('.hud-level-pill')?.textContent?.trim(),
+      modPill: document.querySelector('.hud-mod-pill')?.textContent?.trim(),
+    })`);
+    console.log('Showdown Classic HUD audit (Lv 24 Ramen):', hudAudit);
+    if (!hudAudit.scoreText?.startsWith('$') || hudAudit.heartsCount !== 3) {
+      throw new Error('Expected $ cash HUD and 3 hearts in showdown_classic: ' + JSON.stringify(hudAudit));
+    }
+    await cdp.screenshot('21_gameplay_lv24_ramen_classic');
 
-    // 4. Return to Lobby -> Filter Sushi Bar -> Launch Level 7 — Koi Courtyard (Zen Lantern Pillars!)
+    // 3. Return to Lobby -> Filter Donut Bakery -> Launch Lv 28 Sprinkle Gala Bakery
     await cdp.eval(`document.querySelector('[data-hud="leave"]').click()`);
     await sleep(450);
-    await cdp.eval(`document.querySelector('[data-world="sushi_bar"]').click()`);
+    await cdp.eval(`document.querySelector('[data-world="donut_bakery"]').click()`);
     await sleep(300);
-    await cdp.eval(`document.querySelector('[data-level="lv7_koi_courtyard"]').click()`);
+    await cdp.eval(`document.querySelector('[data-level="lv28_sprinkle_gala_bakery"]').click()`);
     await sleep(450);
     await cdp.eval(`document.querySelector('[data-action="start-game"]').click()`);
     await sleep(4200);
-    await cdp.screenshot('13_gameplay_lv7_koi_courtyard');
+    await cdp.screenshot('22_gameplay_lv28_donut_bakery');
 
-    // 5. Return to Lobby -> Filter Pizzeria -> Launch Level 20 — Grand Chef Finale (Versus PvP!)
+    // 4. Return to Lobby -> Filter Dim Sum -> Launch Lv 36 Imperial Dim Sum Hall
     await cdp.eval(`document.querySelector('[data-hud="leave"]').click()`);
     await sleep(450);
-    await cdp.eval(`document.querySelector('[data-mode="versus"]').click()`);
-    await sleep(250);
-    await cdp.eval(`document.querySelector('[data-world="pizzeria"]').click()`);
-    await sleep(250);
-    await cdp.eval(`document.querySelector('[data-level="lv20_grand_finale"]').click()`);
+    await cdp.eval(`document.querySelector('[data-world="dim_sum"]').click()`);
+    await sleep(300);
+    await cdp.eval(`document.querySelector('[data-level="lv36_imperial_dim_sum_hall"]').click()`);
     await sleep(450);
     await cdp.eval(`document.querySelector('[data-action="start-game"]').click()`);
     await sleep(4200);
-    await cdp.screenshot('14_gameplay_lv20_pvp_finale');
+    await cdp.screenshot('23_gameplay_lv36_dim_sum');
 
-    // 6. Open Recipe Book inside gameplay and verify Taco Cantina tab
+    // 5. Return to Lobby -> Filter Master Tier + Gelato -> Launch LEVEL 120 Grand Discord Showdown!
+    await cdp.eval(`document.querySelector('[data-hud="leave"]').click()`);
+    await sleep(450);
+    await cdp.eval(`document.querySelector('[data-tier="master"]').click()`);
+    await sleep(250);
+    await cdp.eval(`document.querySelector('[data-world="gelato_parlor"]').click()`);
+    await sleep(300);
+    await cdp.eval(`document.querySelector('[data-level="lv120_grand_discord_showdown"]').click()`);
+    await sleep(450);
+    await cdp.eval(`document.querySelector('[data-action="start-game"]').click()`);
+    await sleep(4200);
+    await cdp.screenshot('24_gameplay_lv120_gelato_finale');
+
+    // 6. Open 10-World Recipe Book & view BBQ Smokehouse tab
     await cdp.eval(`document.querySelector('[data-hud="recipes"]').click()`);
     await sleep(350);
-    await cdp.eval(`document.querySelector('[data-rtab="taco_cantina"]').click()`);
+    await cdp.eval(`document.querySelector('[data-rtab="bbq_smokehouse"]').click()`);
     await sleep(350);
-    await cdp.screenshot('15_recipe_book_tacos');
+    await cdp.screenshot('25_recipe_book_bbq_10worlds');
 
     if (cdp.consoleErrors.length > 0 || cdp.pageErrors.length > 0) {
       console.error('CONSOLE ERRORS:', cdp.consoleErrors);
       console.error('PAGE ERRORS:', cdp.pageErrors);
       process.exitCode = 1;
     } else {
-      console.log('ZERO console errors and ZERO page errors across all 20-level scenes!');
+      console.log('ZERO console errors and ZERO page errors across all 120-level & Discord Classic scenes!');
     }
   } finally {
     cdp.close();
