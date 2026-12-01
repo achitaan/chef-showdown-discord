@@ -201,5 +201,6 @@ export const STAR_THRESHOLDS = {
   burger_diner:   [550, 1100, 1750],
   sushi_bar:      [600, 1200, 1900],
   waffle_bistro:  [580, 1150, 1850],
+  taco_cantina:   [580, 1150, 1850],
   pizzeria:       [620, 1250, 1950],
 };

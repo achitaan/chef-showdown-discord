@@ -23,6 +23,7 @@ import {
   combineItems,
 } from './recipes.js';
 import { buildKitchenLayout } from './kitchens.js';
+import { getLevelById, getDefaultLevelForRestaurant, computeStarsForLevel } from './levels.js';
 
 const CUSTOMER_SPECIES = ['cat', 'dog', 'bear', 'bunny', 'fox', 'panda', 'frog', 'raccoon'];
 const CUSTOMER_NAMES = [
@@ -44,9 +45,14 @@ function createRng(seed) {
 
 export class ChefShowdownSim {
   constructor(options = {}) {
-    this.restaurantId = options.restaurantId && RESTAURANTS[options.restaurantId]
-      ? options.restaurantId
-      : 'burger_diner';
+    const requestedLevel = options.levelId ? getLevelById(options.levelId) : null;
+    const baseRestId = requestedLevel?.restaurantId
+      || (options.restaurantId && RESTAURANTS[options.restaurantId] ? options.restaurantId : 'burger_diner');
+    this.level = requestedLevel || getDefaultLevelForRestaurant(baseRestId);
+    this.levelId = this.level?.id || null;
+    this.levelNumber = this.level?.number || 1;
+    this.levelName = this.level?.name || RESTAURANTS[baseRestId].name;
+    this.restaurantId = this.level?.restaurantId || baseRestId;
     this.mode = options.mode && GAME_MODES[options.mode] ? options.mode : 'coop_rush';
     this.isVersus = this.mode === 'versus';
     this.enablePowerups = options.enablePowerups !== false;
@@ -55,7 +61,14 @@ export class ChefShowdownSim {
     this.rng = createRng(this.seed);
 
     this.restaurant = RESTAURANTS[this.restaurantId];
-    this.layout = buildKitchenLayout(this.restaurantId, this.isVersus);
+    if (this.level?.menuItems && this.level.menuItems.length > 0) {
+      const allowed = new Set(this.level.menuItems);
+      const filtered = this.restaurant.menu.filter((m) => allowed.has(m.item));
+      this.activeMenu = filtered.length > 0 ? filtered : this.restaurant.menu;
+    } else {
+      this.activeMenu = this.restaurant.menu;
+    }
+    this.layout = buildKitchenLayout(this.restaurantId, this.isVersus, this.level?.layout || null);
 
     this.phase = 'countdown'; // countdown | playing | shop | finished
     this.countdownTimer = 2.4;
@@ -254,14 +267,15 @@ export class ChefShowdownSim {
 
   // === ORDER DECK GENERATION ===
   _extendOrderDeck(count) {
-    const menu = this.restaurant.menu;
+    const menu = this.activeMenu || this.restaurant.menu;
     const tier1 = menu.filter((m) => m.tier === 1);
     const all = menu;
+    const vipChance = this.level?.vipChance ?? 0.08;
 
     for (let i = 0; i < count; i++) {
       const idx = this.orderDeck.length;
       const difficultyWave = Math.floor(idx / 6) + 1;
-      const pool = idx < 3 ? tier1 : all;
+      const pool = (idx < 3 && tier1.length > 0) ? tier1 : all;
 
       // Determine how many items on this customer's ticket (1 -> 2 -> 3 as intensity grows)
       let numItems = 1;
@@ -286,12 +300,13 @@ export class ChefShowdownSim {
       }
       basePatience = Math.max(28, basePatience - Math.min(8, difficultyWave * 1.1));
 
+      const isVip = idx >= 4 && this.rng() < vipChance;
       this.orderDeck.push({
         items,
         basePatience,
         species: CUSTOMER_SPECIES[Math.floor(this.rng() * CUSTOMER_SPECIES.length)],
         name: CUSTOMER_NAMES[Math.floor(this.rng() * CUSTOMER_NAMES.length)],
-        vip: false,
+        vip: isVip,
       });
     }
   }
@@ -458,7 +473,7 @@ export class ChefShowdownSim {
     const chef = this.chefs.get(playerId);
     if (!chef || this.phase !== 'playing') return false;
     const station = this.stations.get(stationId);
-    if (!station || station.type === 'divider') return false;
+    if (!station || station.type === 'divider' || station.type === 'pillar') return false;
     if (this.isVersus && station.team !== chef.team) return false;
 
     if (replace) {
@@ -522,7 +537,7 @@ export class ChefShowdownSim {
     let bestScore = Infinity;
 
     for (const st of this.stations.values()) {
-      if (st.type === 'divider') continue;
+      if (st.type === 'divider' || st.type === 'pillar') continue;
       if (this.isVersus && st.team !== chef.team) continue;
       const sx = st.x + 0.5;
       const sy = st.y + 0.5;
@@ -630,23 +645,26 @@ export class ChefShowdownSim {
     this.timeRemaining = Math.max(0, this.timeRemaining - dt);
 
     // Check Rush Hour transition
-    const rushThreshold = this.mode === 'endless' ? 16 : (GAME_MODES[this.mode].rushHourThreshold || 35);
+    const rushThreshold = this.mode === 'endless'
+      ? 16
+      : (this.level?.rushHourAt || GAME_MODES[this.mode].rushHourThreshold || 35);
     if (!this.rushHourActive && this.timeRemaining <= rushThreshold && this.timeRemaining > 0) {
       this.rushHourActive = true;
       this.emitEvent('rush_hour', { wave: this.wave });
     }
 
     // Update team buffs & customer spawning / patience
+    const levelPace = this.level?.spawnPace || 1.0;
     for (const team of Object.values(this.teams)) {
       if (team.speedRushTimer > 0) team.speedRushTimer = Math.max(0, team.speedRushTimer - dt);
       if (team.chiliSmokeTimer > 0) team.chiliSmokeTimer = Math.max(0, team.chiliSmokeTimer - dt);
 
       // Customer spawning
       const activeChefsOnTeam = Math.max(1, [...this.chefs.values()].filter((c) => c.team === team.id).length);
-      const baseInterval = this.rushHourActive ? 5.6 : 8.5;
+      const baseInterval = (this.rushHourActive ? 5.6 : 8.5) * levelPace;
       const teamScale = 1 / (1 + (activeChefsOnTeam - 1) * 0.28);
       const waveScale = this.mode === 'endless' ? Math.max(0.55, 1 - (this.wave - 1) * 0.08) : 1;
-      const spawnInterval = Math.max(3.2, baseInterval * teamScale * waveScale);
+      const spawnInterval = Math.max(3.0, baseInterval * teamScale * waveScale);
 
       team.spawnCooldown -= dt;
       if (team.customers.length === 0 && team.spawnCooldown > 1.2) {
@@ -1739,8 +1757,12 @@ export class ChefShowdownSim {
       this.winner = r > b ? 'red' : b > r ? 'blue' : 'tie';
     } else {
       const score = this.teams.coop.score;
-      const thresholds = STAR_THRESHOLDS[this.restaurantId] || [550, 1100, 1750];
-      this.starsEarned = score >= thresholds[2] ? 3 : score >= thresholds[1] ? 2 : score >= thresholds[0] ? 1 : 0;
+      this.starsEarned = this.level
+        ? computeStarsForLevel(score, this.level)
+        : (() => {
+            const thresholds = STAR_THRESHOLDS[this.restaurantId] || [550, 1100, 1750];
+            return score >= thresholds[2] ? 3 : score >= thresholds[1] ? 2 : score >= thresholds[0] ? 1 : 0;
+          })();
       this.winner = 'coop';
     }
 
@@ -1787,6 +1809,7 @@ export class ChefShowdownSim {
         x: st.x,
         y: st.y,
         type: st.type,
+        style: st.style || null,
         team: st.team,
         item: st.item,
         label: st.label || null,
@@ -1833,6 +1856,11 @@ export class ChefShowdownSim {
 
     return {
       restaurantId: this.restaurantId,
+      levelId: this.levelId,
+      levelNumber: this.levelNumber,
+      levelName: this.levelName,
+      levelMapTag: this.level?.mapTag || null,
+      starThresholds: this.level?.starThresholds || STAR_THRESHOLDS[this.restaurantId] || [550, 1100, 1750],
       mode: this.mode,
       isVersus: this.isVersus,
       width: this.layout.width,
