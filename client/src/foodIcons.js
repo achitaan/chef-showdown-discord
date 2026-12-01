@@ -270,6 +270,78 @@ const CUSTOM_SVGS = {
     <circle cx="21" cy="25" r="1.8" fill="#e53935"/><circle cx="27" cy="26" r="1.6" fill="#dce775"/>
   `),
 
+  // === RAMEN HOUSE ===
+  raw_noodles: svgWrap(`<path d="M12 20 Q24 12 36 20 M12 26 Q24 18 36 26 M12 32 Q24 24 36 32" fill="none" stroke="#f0d584" stroke-width="4" stroke-linecap="round"/>`),
+  cooked_noodles: svgWrap(`<ellipse cx="24" cy="27" rx="15" ry="10" fill="#f7d560" stroke="#c99e28" stroke-width="1.4"/><path d="M13 24 Q24 18 35 24 M14 29 Q24 24 34 29" fill="none" stroke="#fff3b0" stroke-width="2.2" stroke-linecap="round"/>`),
+  broth_base: svgWrap(`<path d="M12 22 L36 22 C35 35 30 39 24 39 C18 39 13 35 12 22 Z" fill="#5d4037" stroke="#2e1d18" stroke-width="1.4"/><ellipse cx="24" cy="22" rx="12" ry="4.5" fill="#c4813d"/>`),
+  raw_gyoza: svgWrap(`<path d="M9 29 C11 16, 37 16, 39 29 Z" fill="#f5e6cc" stroke="#c9b48e" stroke-width="1.5"/><path d="M14 21 L16 25 M21 19 L22 24 M28 19 L27 24 M34 21 L32 25" stroke="#c9b48e" stroke-width="1.3"/>`),
+  crispy_gyoza: svgWrap(`<path d="M9 30 C11 16, 37 16, 39 30 Z" fill="#e6a247" stroke="#9e6014" stroke-width="1.5"/><path d="M12 29 L36 29" stroke="#8d4910" stroke-width="3" stroke-linecap="round"/>`),
+  soft_egg: svgWrap(`<ellipse cx="24" cy="25" rx="11" ry="13" fill="#ffffff" stroke="#d5dce0" stroke-width="1.4"/><circle cx="24" cy="27" r="6" fill="#ff9800"/>`),
+  chashu_pork: svgWrap(`<ellipse cx="24" cy="25" rx="14" ry="11" fill="#8f442a" stroke="#542212" stroke-width="1.5"/><ellipse cx="24" cy="25" rx="9" ry="6.5" fill="#d9896c"/>`),
+  sliced_chashu: svgWrap(`<circle cx="19" cy="27" r="8.5" fill="#8f442a" stroke="#542212" stroke-width="1.3"/><circle cx="19" cy="27" r="5" fill="#e09a7d"/><circle cx="30" cy="22" r="8.5" fill="#8f442a" stroke="#542212" stroke-width="1.3"/><circle cx="30" cy="22" r="5" fill="#e09a7d"/>`),
+  green_onion: svgWrap(`<path d="M10 34 L36 14" stroke="#43a047" stroke-width="6" stroke-linecap="round"/><path d="M10 34 L18 28" stroke="#f5f5f5" stroke-width="6" stroke-linecap="round"/>`),
+  chopped_scallion: svgWrap(`<circle cx="17" cy="28" r="5" fill="none" stroke="#43a047" stroke-width="3"/><circle cx="29" cy="27" r="5" fill="none" stroke="#66bb6a" stroke-width="3"/><circle cx="23" cy="19" r="5" fill="none" stroke="#43a047" stroke-width="3"/>`),
+  ramune_soda: svgWrap(`<rect x="18" y="8" width="12" height="10" rx="3" fill="#81d4fa" stroke="#0288d1" stroke-width="1.4"/><rect x="14" y="18" width="20" height="22" rx="6" fill="#29b6f6" stroke="#0277bd" stroke-width="1.5"/><circle cx="24" cy="13" r="3" fill="#e1f5fe"/><rect x="16" y="25" width="16" height="7" fill="#ffffff" opacity="0.85"/>`),
+  shoyu_ramen: svgWrap(`<path d="M8 23 L40 23 C38 36 32 40 24 40 C16 40 10 36 8 23 Z" fill="#c62828" stroke="#7f1515" stroke-width="1.5"/><ellipse cx="24" cy="23" rx="15" ry="5.5" fill="#c77c2e"/><path d="M14 23 Q24 19 34 23" fill="none" stroke="#ffd54f" stroke-width="3" stroke-linecap="round"/>`),
+  egg_ramen: svgWrap(`<path d="M8 24 L40 24 C38 37 32 41 24 41 C16 41 10 37 8 24 Z" fill="#c62828" stroke="#7f1515" stroke-width="1.5"/><ellipse cx="24" cy="24" rx="15" ry="5.5" fill="#c77c2e"/><ellipse cx="29" cy="21" rx="6" ry="5" fill="#ffffff"/><circle cx="29" cy="21" r="3" fill="#ff9800"/>`),
+  chashu_ramen: svgWrap(`<path d="M8 24 L40 24 C38 37 32 41 24 41 C16 41 10 37 8 24 Z" fill="#c62828" stroke="#7f1515" stroke-width="1.5"/><ellipse cx="24" cy="24" rx="15" ry="5.5" fill="#c77c2e"/><circle cx="19" cy="21" r="6" fill="#8f442a"/><circle cx="19" cy="21" r="3.5" fill="#e09a7d"/>`),
+  tonkotsu_deluxe: svgWrap(`<path d="M8 25 L40 25 C38 38 32 42 24 42 C16 42 10 38 8 25 Z" fill="#263238" stroke="#111" stroke-width="1.5"/><ellipse cx="24" cy="25" rx="15" ry="5.5" fill="#f5deb3"/><circle cx="17" cy="22" r="5.5" fill="#8f442a"/><ellipse cx="30" cy="22" rx="5.5" ry="4.5" fill="#ffffff"/><circle cx="30" cy="22" r="2.8" fill="#ff9800"/><circle cx="24" cy="25" r="2.5" fill="#43a047"/>`),
+
+  // === DONUT BAKERY ===
+  donut_dough: svgWrap(`<circle cx="24" cy="24" r="14" fill="#f3d7a4" stroke="#c9a565" stroke-width="1.5"/><circle cx="24" cy="24" r="5" fill="#fffaf0"/>`),
+  plain_donut: svgWrap(`<circle cx="24" cy="24" r="14" fill="#e09e48" stroke="#a6691e" stroke-width="1.5"/><circle cx="24" cy="24" r="5" fill="#fffaf0"/>`),
+  sugar_glaze: svgWrap(`<ellipse cx="24" cy="27" rx="14" ry="8" fill="#ffffff" stroke="#d5dce0" stroke-width="1.4"/><circle cx="20" cy="24" r="3" fill="#fff3e0"/>`),
+  choco_frosting: svgWrap(`<ellipse cx="24" cy="27" rx="14" ry="8" fill="#5c331c" stroke="#361c0d" stroke-width="1.4"/><ellipse cx="20" cy="24" rx="4" ry="2" fill="#8d5535"/>`),
+  sprinkles: svgWrap(`<rect x="12" y="18" width="8" height="3.5" rx="1.7" fill="#ec407a" transform="rotate(-25 16 20)"/><rect x="25" y="14" width="8" height="3.5" rx="1.7" fill="#29b6f6" transform="rotate(20 29 16)"/><rect x="18" y="29" width="8" height="3.5" rx="1.7" fill="#ffca28" transform="rotate(15 22 31)"/><rect x="28" y="27" width="8" height="3.5" rx="1.7" fill="#66bb6a" transform="rotate(-35 32 29)"/>`),
+  croissant_dough: svgWrap(`<path d="M10 30 Q24 12 38 30 Q24 26 10 30 Z" fill="#f7e0ad" stroke="#c7a55b" stroke-width="1.5"/>`),
+  butter_croissant: svgWrap(`<path d="M8 31 Q24 10 40 31 Q33 35 24 29 Q15 35 8 31 Z" fill="#e69e38" stroke="#9e5e10" stroke-width="1.5"/><path d="M18 19 L17 28 M24 17 L24 27 M30 19 L31 28" stroke="#b57016" stroke-width="1.6"/>`),
+  boba_tea: svgWrap(`<path d="M27 5 L25 15" stroke="#241c19" stroke-width="3.5" stroke-linecap="round"/><path d="M14 15 L34 15 L31 41 L17 41 Z" fill="#d4a373" stroke="#8c5a2b" stroke-width="1.5"/><circle cx="20" cy="36" r="2.3" fill="#261812"/><circle cx="25" cy="37" r="2.3" fill="#261812"/><circle cx="29" cy="35" r="2.3" fill="#261812"/><circle cx="22" cy="32" r="2.1" fill="#261812"/>`),
+  glazed_donut: svgWrap(`<circle cx="24" cy="24" r="14" fill="#e09e48" stroke="#a6691e" stroke-width="1.4"/><circle cx="24" cy="23" r="12.5" fill="#fff6e5"/><circle cx="24" cy="24" r="5" fill="#e09e48"/><circle cx="24" cy="24" r="4" fill="#fffaf0"/>`),
+  choco_donut: svgWrap(`<circle cx="24" cy="24" r="14" fill="#e09e48" stroke="#a6691e" stroke-width="1.4"/><circle cx="24" cy="23" r="12.5" fill="#5c331c"/><circle cx="24" cy="24" r="4.8" fill="#fffaf0"/>`),
+  berry_donut: svgWrap(`<circle cx="24" cy="24" r="14" fill="#e09e48" stroke="#a6691e" stroke-width="1.4"/><circle cx="24" cy="23" r="12.5" fill="#f06292"/><circle cx="24" cy="24" r="4.8" fill="#fffaf0"/><circle cx="17" cy="17" r="2.5" fill="#e53935"/><circle cx="31" cy="29" r="2.5" fill="#e53935"/>`),
+  party_sprinkle_donut: svgWrap(`<circle cx="24" cy="24" r="14" fill="#e09e48" stroke="#a6691e" stroke-width="1.4"/><circle cx="24" cy="23" r="12.5" fill="#6b3b23"/><circle cx="24" cy="24" r="4.6" fill="#fffaf0"/><rect x="14" y="16" width="5" height="2" rx="1" fill="#ffca28"/><rect x="28" y="15" width="5" height="2" rx="1" fill="#ec407a"/><rect x="30" y="27" width="5" height="2" rx="1" fill="#29b6f6"/><rect x="14" y="29" width="5" height="2" rx="1" fill="#66bb6a"/>`),
+
+  // === BBQ SMOKEHOUSE ===
+  raw_brisket: svgWrap(`<ellipse cx="24" cy="25" rx="15" ry="10" fill="#d45c5c" stroke="#942b2b" stroke-width="1.5"/><path d="M14 23 Q24 28 34 22" fill="none" stroke="#ffd8d8" stroke-width="2.5"/>`),
+  smoked_brisket: svgWrap(`<ellipse cx="24" cy="26" rx="15" ry="10" fill="#5c2414" stroke="#361209" stroke-width="1.5"/><path d="M15 21 L20 29 M22 19 L27 29 M29 20 L33 28" stroke="#8d3f26" stroke-width="2.2"/>`),
+  raw_ribs: svgWrap(`<rect x="10" y="16" width="28" height="16" rx="5" fill="#d96464" stroke="#993232" stroke-width="1.4"/><path d="M16 14 L16 34 M24 14 L24 34 M32 14 L32 34" stroke="#fff3e0" stroke-width="2.8" stroke-linecap="round"/>`),
+  smoked_ribs: svgWrap(`<rect x="10" y="16" width="28" height="16" rx="5" fill="#732e1a" stroke="#45190c" stroke-width="1.4"/><path d="M16 14 L16 34 M24 14 L24 34 M32 14 L32 34" stroke="#f5e6cc" stroke-width="2.6" stroke-linecap="round"/>`),
+  bbq_ribs: svgWrap(`<rect x="9" y="16" width="30" height="16" rx="6" fill="#9c2b17" stroke="#5e1508" stroke-width="1.5"/><path d="M16 13 L16 35 M24 13 L24 35 M32 13 L32 35" stroke="#fff3e0" stroke-width="2.6" stroke-linecap="round"/><path d="M12 22 Q24 27 36 22" fill="none" stroke="#ff7043" stroke-width="2.2" opacity="0.7"/>`),
+  bbq_sauce: svgWrap(`<path d="M18 10 L30 10 L33 38 L15 38 Z" fill="#7a2013" stroke="#451008" stroke-width="1.4"/><rect x="19" y="21" width="10" height="9" rx="2" fill="#ffca28"/>`),
+  cornbread_mix: svgWrap(`<ellipse cx="24" cy="27" rx="14" ry="8" fill="#f6df8b" stroke="#c9ae4d" stroke-width="1.4"/>`),
+  golden_cornbread: svgWrap(`<rect x="10" y="15" width="28" height="20" rx="5" fill="#f5b82e" stroke="#b87e0a" stroke-width="1.5"/><rect x="20" y="20" width="8" height="6" rx="1.5" fill="#fff59d"/>`),
+  cabbage: svgWrap(`<circle cx="24" cy="25" r="13" fill="#81c784" stroke="#388e3c" stroke-width="1.5"/><path d="M16 20 Q24 28 32 20" fill="none" stroke="#e8f5e9" stroke-width="2"/>`),
+  coleslaw: svgWrap(`<path d="M11 24 L37 24 C36 35 30 39 24 39 C18 39 12 35 11 24 Z" fill="#ffffff" stroke="#b0bec5" stroke-width="1.4"/><ellipse cx="24" cy="23" rx="12" ry="5" fill="#a5d6a7"/><circle cx="20" cy="22" r="2" fill="#ff9800"/><circle cx="28" cy="23" r="2" fill="#ce93d8"/>`),
+  sweet_lemonade: svgWrap(`<path d="M27 5 L25 15" stroke="#ffffff" stroke-width="2.6"/><path d="M14 15 L34 15 L31 41 L17 41 Z" fill="#fdd835" stroke="#c79e00" stroke-width="1.5"/><circle cx="33" cy="16" r="5" fill="#ffee58" stroke="#c79e00" stroke-width="1.3"/>`),
+  pulled_bbq_sandwich: svgWrap(`<rect x="9" y="31" width="30" height="7" rx="3.5" fill="#d99342"/><rect x="8" y="23" width="32" height="8" rx="4" fill="#8c2b17"/><path d="M9 23 C9 11, 39 11, 39 23 Z" fill="#f0b25c" stroke="#a66924" stroke-width="1.4"/>`),
+  pitmaster_platter: svgWrap(`<ellipse cx="24" cy="26" rx="17" ry="12" fill="#ffffff" stroke="#cfd8dc" stroke-width="1.4"/><rect x="11" y="19" width="16" height="10" rx="3" fill="#9c2b17"/><rect x="27" y="21" width="9" height="8" rx="2" fill="#f5b82e"/><circle cx="22" cy="31" r="4.5" fill="#a5d6a7"/>`),
+
+  // === DIM SUM TEAHOUSE ===
+  bao_dough: svgWrap(`<circle cx="24" cy="25" r="13" fill="#fff8ec" stroke="#d4c5ab" stroke-width="1.5"/>`),
+  pork_filling: svgWrap(`<circle cx="24" cy="25" r="12" fill="#c44b3b" stroke="#85271a" stroke-width="1.5"/><circle cx="20" cy="22" r="2.2" fill="#ffab91"/>`),
+  wonton_wrap: svgWrap(`<polygon points="24,10 38,24 24,38 10,24" fill="#f6e7c4" stroke="#c9b485" stroke-width="1.5"/>`),
+  custard: svgWrap(`<circle cx="24" cy="25" r="12" fill="#ffd54f" stroke="#d49b00" stroke-width="1.5"/>`),
+  shrimp: svgWrap(`<path d="M14 28 C12 16, 32 12, 34 24 C35 30, 26 34, 22 30" fill="none" stroke="#ff7043" stroke-width="7" stroke-linecap="round"/>`),
+  minced_shrimp: svgWrap(`<ellipse cx="24" cy="26" rx="13" ry="8" fill="#ff8a65" stroke="#c8431e" stroke-width="1.4"/>`),
+  jasmine_tea: svgWrap(`<path d="M13 18 L35 18 L33 38 C33 41 15 41 15 38 Z" fill="#a62626" stroke="#661313" stroke-width="1.5"/><ellipse cx="24" cy="18" rx="11" ry="4" fill="#e6be5c"/>`),
+  pork_bao: svgWrap(`<path d="M9 31 C9 14, 39 14, 39 31 C39 36, 9 36, 9 31 Z" fill="#fffdf7" stroke="#cfd8dc" stroke-width="1.5"/><path d="M21 17 L24 21 L27 17" fill="none" stroke="#d5ccc0" stroke-width="1.6"/>`),
+  egg_tart: svgWrap(`<circle cx="24" cy="24" r="14" fill="#e09e48" stroke="#a6691e" stroke-width="1.5"/><circle cx="24" cy="24" r="9.5" fill="#ffd54f"/>`),
+  spring_rolls: svgWrap(`<rect x="9" y="18" width="26" height="9" rx="4.5" fill="#e09a36" stroke="#9e6212" stroke-width="1.4" transform="rotate(-15 22 22)"/><rect x="13" y="25" width="26" height="9" rx="4.5" fill="#ebb050" stroke="#9e6212" stroke-width="1.4" transform="rotate(-15 26 29)"/>`),
+  shrimp_har_gow: svgWrap(`<path d="M10 30 C12 15, 36 15, 38 30 C34 35, 14 35, 10 30 Z" fill="#ffe6dc" stroke="#e0a694" stroke-width="1.5"/><ellipse cx="24" cy="27" rx="8" ry="4" fill="#ff8a65" opacity="0.6"/>`),
+  veggie_dumpling: svgWrap(`<path d="M10 30 C12 15, 36 15, 38 30 C34 35, 14 35, 10 30 Z" fill="#c8e6c9" stroke="#558b2f" stroke-width="1.5"/>`),
+  imperial_dim_sum: svgWrap(`<circle cx="24" cy="25" r="16" fill="#d4a36a" stroke="#8c5e2a" stroke-width="1.8"/><circle cx="18" cy="22" r="5.5" fill="#fffdf7"/><circle cx="30" cy="22" r="5.5" fill="#ffe0d4"/><circle cx="24" cy="31" r="5.5" fill="#ffd54f"/>`),
+
+  // === GELATO & SUNDAE PARLOR ===
+  waffle_cone: svgWrap(`<polygon points="15,18 33,18 24,42" fill="#d9984a" stroke="#9e6218" stroke-width="1.5"/>`),
+  cream_base: svgWrap(`<path d="M14 18 L34 18 L31 38 L17 38 Z" fill="#fff8e8" stroke="#cfd8dc" stroke-width="1.4"/><ellipse cx="24" cy="18" rx="10" ry="3.5" fill="#ffffff"/>`),
+  vanilla_gelato: svgWrap(`<circle cx="24" cy="24" r="13" fill="#fffdf2" stroke="#d9d0b8" stroke-width="1.5"/>`),
+  berry_milkshake: svgWrap(`<path d="M27 5 L25 15" stroke="#ec407a" stroke-width="2.6"/><path d="M14 17 L34 17 L31 41 L17 41 Z" fill="#f48fb1" stroke="#c2185b" stroke-width="1.5"/><circle cx="24" cy="15" r="8" fill="#ffffff"/><circle cx="24" cy="10" r="3" fill="#e53935"/>`),
+  vanilla_cone: svgWrap(`<polygon points="16,22 32,22 24,42" fill="#d9984a" stroke="#9e6218" stroke-width="1.4"/><circle cx="24" cy="18" r="10" fill="#fffdf2" stroke="#d9d0b8" stroke-width="1.4"/>`),
+  sprinkle_cone: svgWrap(`<polygon points="16,22 32,22 24,42" fill="#d9984a" stroke="#9e6218" stroke-width="1.4"/><circle cx="24" cy="18" r="10" fill="#fffdf2" stroke="#d9d0b8" stroke-width="1.4"/><rect x="19" y="13" width="4" height="2" fill="#ec407a"/><rect x="26" y="15" width="4" height="2" fill="#29b6f6"/><rect x="21" y="19" width="4" height="2" fill="#ffca28"/>`),
+  berry_gelato_cup: svgWrap(`<path d="M13 24 L35 24 L32 39 L16 39 Z" fill="#00acc1" stroke="#006064" stroke-width="1.4"/><circle cx="24" cy="20" r="9.5" fill="#fffdf2"/><circle cx="20" cy="18" r="4" fill="#e53935"/><circle cx="28" cy="19" r="4" fill="#ef5350"/>`),
+  choco_fudge_sundae: svgWrap(`<path d="M13 24 L35 24 L32 39 L16 39 Z" fill="#00acc1" stroke="#006064" stroke-width="1.4"/><circle cx="24" cy="20" r="9.5" fill="#fffdf2"/><path d="M15 20 Q24 10 33 20 Q28 24 24 21 Q20 24 15 20 Z" fill="#5d4037"/>`),
+  grand_banana_split: svgWrap(`<ellipse cx="24" cy="31" rx="17" ry="8" fill="#ffffff" stroke="#b0bec5" stroke-width="1.4"/><path d="M10 29 Q24 38 38 29" fill="none" stroke="#fdd835" stroke-width="5" stroke-linecap="round"/><circle cx="16" cy="23" r="6" fill="#fffdf2"/><circle cx="24" cy="20" r="6.5" fill="#f48fb1"/><circle cx="32" cy="23" r="6" fill="#6d4c41"/><circle cx="24" cy="13" r="2.8" fill="#e53935"/>`),
+
   // === SPECIAL ===
   burnt: svgWrap(`
     <ellipse cx="24" cy="28" rx="14" ry="9" fill="#262222" stroke="#111" stroke-width="1.5"/>
