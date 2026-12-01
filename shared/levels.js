@@ -53,7 +53,28 @@ export const WORLDS = [
 ];
 
 export const LEVELS = [
-  // Campaign levels 1–20 are registered below across all 5 restaurant worlds.
+  // === WORLD 1: BURGER DINER (Levels 1–4) ===
+  {
+    id: 'lv1_diner_opening',
+    number: 1,
+    worldIndex: 1,
+    restaurantId: 'burger_diner',
+    name: 'Diner Opening',
+    mapTag: 'Open Floor',
+    description: 'Spacious twin-pod floor to master classic burgers, crispy fries, and fizzy soda.',
+    menuItems: ['classic_burger', 'crispy_fries', 'soda'],
+    starThresholds: [350, 650, 950],
+    spawnPace: 1.18,
+    vipChance: 0.05,
+    rushHourAt: 30,
+    floorTint: { floorA: '#f9f1e4', floorB: '#ebd9be' },
+    layout: {
+      interiorStations: [
+        { x: 4, y: 3, type: 'counter' },
+        { x: 6, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
