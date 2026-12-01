@@ -450,13 +450,13 @@ export const LEVELS = [
     floorTint: { floorA: '#f2dfcc', floorB: '#e0bc9a' },
     layout: {
       interiorStations: [
-        { x: 5, y: 2, type: 'pillar', style: 'terracotta' },
-        { x: 3, y: 3, type: 'pillar', style: 'terracotta' },
-        { x: 4, y: 3, type: 'counter' },
-        { x: 5, y: 3, type: 'chopping_board' },
-        { x: 6, y: 3, type: 'counter' },
-        { x: 7, y: 3, type: 'pillar', style: 'terracotta' },
-        { x: 5, y: 4, type: 'pillar', style: 'terracotta' },
+        { x: 2, y: 3, type: 'pillar', style: 'terracotta' },
+        { x: 5, y: 2, type: 'counter' },
+        { x: 4, y: 3, type: 'chopping_board' },
+        { x: 5, y: 3, type: 'pillar', style: 'terracotta' },
+        { x: 6, y: 3, type: 'chopping_board' },
+        { x: 5, y: 4, type: 'counter' },
+        { x: 8, y: 3, type: 'pillar', style: 'terracotta' },
       ],
       backWallOverrides: {
         4: { type: 'grill' },
