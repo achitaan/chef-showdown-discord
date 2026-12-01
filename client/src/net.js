@@ -146,6 +146,7 @@ export class NetworkClient {
     this.playerId = profile.playerId || 'local_chef';
 
     this.localSim = new ChefShowdownSim({
+      levelId: settings.levelId,
       restaurantId: settings.restaurantId,
       mode: settings.mode,
       duration: settings.duration,
@@ -243,6 +244,8 @@ export class NetworkClient {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           restaurantId: snap.restaurantId,
+          levelId: snap.levelId,
+          levelNumber: snap.levelNumber,
           mode: snap.mode,
           score: t.score,
           dishesServed: t.dishesServed,

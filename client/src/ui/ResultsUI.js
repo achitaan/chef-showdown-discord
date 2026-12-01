@@ -1,4 +1,5 @@
 import { RESTAURANTS } from '@shared/recipes.js';
+import { getNextLevel } from '@shared/levels.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -26,6 +27,10 @@ export class ResultsUI {
     this.root.style.display = 'flex';
 
     const rest = RESTAURANTS[state.restaurantId] || RESTAURANTS.burger_diner;
+    const nextLevel = state.levelId ? getNextLevel(state.levelId) : null;
+    const levelLabel = state.levelNumber
+      ? `LV ${state.levelNumber} • ${state.levelName || rest.name}`
+      : rest.name;
     const isVersus = state.isVersus;
     const coop = state.teams.coop;
 
@@ -41,7 +46,7 @@ export class ResultsUI {
           ? '🫐 TEAM BERRY WINS!'
           : '🤝 KITCHEN TIE!';
       heroHtml = `
-        <div class="res-kicker">SHOWDOWN COMPLETE • ${esc(rest.name.toUpperCase())}</div>
+        <div class="res-kicker">SHOWDOWN COMPLETE • ${esc(levelLabel.toUpperCase())}</div>
         <h2 class="res-title ${state.winner}">${headline}</h2>
         <div class="vs-score-compare">
           <div class="vs-box red"><span>🌶️ Team Chili</span><strong>${r.score.toLocaleString()}</strong><small>${r.ordersCompleted} orders • ${r.maxStreak}x best</small></div>
@@ -52,7 +57,7 @@ export class ResultsUI {
     } else {
       const stars = state.starsEarned || 0;
       heroHtml = `
-        <div class="res-kicker">${state.mode === 'endless' ? `REACHED WAVE ${state.wave}` : 'SHIFT COMPLETE'} • ${esc(rest.name.toUpperCase())}</div>
+        <div class="res-kicker">${state.mode === 'endless' ? `REACHED WAVE ${state.wave}` : 'SHIFT COMPLETE'} • ${esc(levelLabel.toUpperCase())}</div>
         <div class="stars-row">
           ${[1, 2, 3].map((n) => `<span class="res-star ${n <= stars ? 'lit' : ''}">★</span>`).join('')}
         </div>
@@ -92,8 +97,9 @@ export class ResultsUI {
           ${statsHtml}
           ${awardsHtml}
           <div class="res-actions">
-            ${isHost ? `<button class="btn-primary-launch" data-res="play-again">🔥 Play Again!</button>` : `<div class="waiting-banner">Waiting for host…</div>`}
-            <button class="btn-secondary" data-res="lobby">🏪 Back to Lobby</button>
+            ${isHost && nextLevel ? `<button class="btn-primary-launch ready-done" data-res="next-level">➡️ Next: LV ${nextLevel.number} ${esc(nextLevel.name)}</button>` : ''}
+            ${isHost ? `<button class="btn-primary-launch" data-res="play-again">🔥 Replay LV ${state.levelNumber || 1}</button>` : `<div class="waiting-banner">Waiting for host…</div>`}
+            <button class="btn-secondary" data-res="lobby">🏪 Level Map</button>
             <button class="btn-accent" data-res="leaderboard">🏆 Leaderboard</button>
           </div>
         </div>
@@ -103,7 +109,8 @@ export class ResultsUI {
     this.root.querySelectorAll('[data-res]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const act = btn.dataset.res;
-        if (act === 'play-again') this.h.onPlayAgain?.();
+        if (act === 'next-level' && nextLevel) this.h.onNextLevel?.(nextLevel);
+        else if (act === 'play-again') this.h.onPlayAgain?.();
         else if (act === 'lobby') this.h.onBackToLobby?.();
         else if (act === 'leaderboard') this.h.onOpenLeaderboard?.();
       });

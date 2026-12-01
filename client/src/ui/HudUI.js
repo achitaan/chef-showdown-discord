@@ -125,6 +125,7 @@ export class HudUI {
     // Avoid needless DOM churn during static frames, while keeping timers/patience snappy
     const renderKey = JSON.stringify({
       p: state.phase,
+      lv: state.levelId,
       t: Math.ceil(state.timeRemaining),
       cd: Math.ceil(state.countdownTimer),
       w: state.wave,
@@ -167,10 +168,12 @@ export class HudUI {
       `;
     }
 
+    const levelBannerText = state.levelNumber ? `LV ${state.levelNumber} • ${state.levelName}` : '';
+
     const countdownHtml = state.phase === 'countdown' ? `
       <div class="countdown-overlay">
         <div class="countdown-badge">
-          <div class="cd-label">${state.mode === 'endless' ? `WAVE ${state.wave}` : 'GET READY!'}</div>
+          <div class="cd-label">${state.mode === 'endless' ? `WAVE ${state.wave}` : esc(levelBannerText || 'GET READY!')}</div>
           <div class="cd-num">${state.countdownTimer > 1.6 ? '3' : state.countdownTimer > 0.8 ? '2' : state.countdownTimer > 0.15 ? '1' : 'COOK!'}</div>
         </div>
       </div>
@@ -208,13 +211,14 @@ export class HudUI {
           }).join('')}
         </div>
 
-        <!-- CENTER CLOCK + RUSH / WAVE -->
+        <!-- CENTER CLOCK + LEVEL + RUSH / WAVE -->
         <div class="hud-center-cluster">
           <div class="clock-pill ${state.rushHourActive ? 'rush' : ''}">
             ${state.mode === 'endless' ? `<span class="wave-tag">WAVE ${state.wave}</span>` : ''}
             <span class="clock-time">${formatClock(state.timeRemaining)}</span>
             ${state.rushHourActive ? `<span class="rush-tag">🔥 RUSH 2x</span>` : ''}
           </div>
+          ${levelBannerText ? `<div class="hud-level-pill">${esc(levelBannerText)}</div>` : ''}
           ${state.mode === 'endless' && myTeam ? `
             <div class="hearts-pill">
               ${Array.from({ length: myTeam.maxHearts }).map((_, i) => `<span class="${i < myTeam.hearts ? 'heart-on' : 'heart-off'}">❤️</span>`).join('')}

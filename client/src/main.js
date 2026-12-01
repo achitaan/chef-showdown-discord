@@ -1,7 +1,15 @@
 import { CALLOUTS, CHEF_SPECIES, APRON_COLORS } from '@shared/constants.js';
 import { ITEMS, APPLIANCE_RECIPES, DRINK_STATIONS, CHOP_RECIPES } from '@shared/recipes.js';
 import { buildKitchenLayout } from '@shared/kitchens.js';
-import { initDiscordContext, saveProfile, getInviteRoomFromUrl } from './discord.js';
+import { LEVELS, getLevelById } from '@shared/levels.js';
+import {
+  initDiscordContext,
+  saveProfile,
+  getInviteRoomFromUrl,
+  loadLevelProgress,
+  saveLevelResult,
+  getTotalCampaignStars,
+} from './discord.js';
 import { NetworkClient } from './net.js';
 import { AudioEngine } from './audio.js';
 import { SceneManager } from './renderer/SceneManager.js';
@@ -18,6 +26,7 @@ const appState = {
   gameState: null,
   lastPhase: null,
   lastCountdownNum: null,
+  levelProgress: loadLevelProgress(),
   localProfile: {
     name: 'Chef Ricky',
     species: 'raccoon',
@@ -25,7 +34,8 @@ const appState = {
     avatarUrl: null,
   },
   localSettings: {
-    restaurantId: 'burger_diner',
+    levelId: LEVELS[0].id,
+    restaurantId: LEVELS[0].restaurantId,
     mode: 'coop_rush',
     duration: 150,
     aiHelper: false,
@@ -197,6 +207,13 @@ const net = new NetworkClient({
       appState.screen = 'results';
       audio.stopMusic();
       audio.playVictory();
+      if (!state.isVersus && state.levelId) {
+        appState.levelProgress = saveLevelResult(
+          state.levelId,
+          state.starsEarned || 0,
+          state.teams.coop?.score || 0
+        );
+      }
       const isHost = !appState.lobby || appState.lobby.hostId === (net.playerId || appState.myPlayerId);
       resultsUI.show(state, isHost);
     }
@@ -382,6 +399,28 @@ const hudUI = new HudUI(
 );
 
 const resultsUI = new ResultsUI(document.getElementById('results-root'), {
+  onNextLevel: (nextLevel) => {
+    if (!nextLevel) return;
+    resultsUI.hide();
+    appState.localSettings = {
+      ...appState.localSettings,
+      levelId: nextLevel.id,
+      restaurantId: nextLevel.restaurantId,
+    };
+    if (appState.lobby) {
+      net.send({ type: 'start_game', levelId: nextLevel.id });
+    } else {
+      net.startLocalGame(appState.localSettings, {
+        playerId: appState.discord?.user?.id || 'local_chef',
+        name: appState.localProfile.name,
+        avatarUrl: appState.localProfile.avatarUrl,
+        species: appState.localProfile.species,
+        hat: appState.localProfile.hat,
+        guildId: appState.discord?.guildId || 'global',
+        guildName: appState.discord?.guildName || 'Solo Kitchen',
+      });
+    }
+  },
   onPlayAgain: () => {
     resultsUI.hide();
     if (appState.lobby) {
@@ -422,21 +461,30 @@ function renderLobby() {
     myPlayerId: net.playerId || appState.myPlayerId,
     localProfile: appState.localProfile,
     localSettings: appState.localSettings,
+    levelProgress: appState.levelProgress,
+    totalStars: getTotalCampaignStars(appState.levelProgress),
     audio,
   });
 }
 
 function updateLobbyPreview() {
   if (appState.screen !== 'lobby') return;
-  const restId = appState.lobby?.settings?.restaurantId || appState.localSettings.restaurantId;
-  const layout = buildKitchenLayout(restId, false);
+  const activeSettings = appState.lobby?.settings || appState.localSettings;
+  const activeLevel = getLevelById(activeSettings.levelId) || LEVELS[0];
+  const restId = activeLevel?.restaurantId || activeSettings.restaurantId;
+  const layout = buildKitchenLayout(restId, false, activeLevel?.layout || null);
+  const spawns = layout.spawns.coop;
 
   const sigDishes = {
     burger_diner: ['cheeseburger', 'crispy_fries'],
     sushi_bar: ['salmon_nigiri', 'dragon_roll'],
     waffle_bistro: ['berry_waffle', 'caramel_latte'],
+    taco_cantina: ['supreme_taco', 'guac_chips'],
     pizzeria: ['pepperoni_pizza', 'italian_soda'],
   }[restId] || ['cheeseburger', 'crispy_fries'];
+
+  const sp0 = spawns[0] || { x: 2, y: 2 };
+  const sp1 = spawns[1] || { x: 8, y: 2 };
 
   const previewChefs = appState.lobby
     ? appState.lobby.members.filter((m) => m.role === 'chef').slice(0, 6).map((m, i) => ({
@@ -445,8 +493,8 @@ function updateLobbyPreview() {
         species: m.species,
         hat: m.hat,
         apronColor: m.apronColor,
-        x: layout.spawns.coop[i % layout.spawns.coop.length].x + 0.5,
-        y: layout.spawns.coop[i % layout.spawns.coop.length].y + 0.5,
+        x: spawns[i % spawns.length].x + 0.5,
+        y: spawns[i % spawns.length].y + 0.5,
         facing: 0,
         hands: [i === 0 ? sigDishes[0] : null, null],
       }))
@@ -457,8 +505,8 @@ function updateLobbyPreview() {
           species: appState.localProfile.species,
           hat: appState.localProfile.hat,
           apronColor: APRON_COLORS[0],
-          x: 4.5,
-          y: 2.5,
+          x: sp0.x + 0.5,
+          y: sp0.y + 0.5,
           facing: 0.25,
           hands: [sigDishes[0], null],
         },
@@ -468,14 +516,14 @@ function updateLobbyPreview() {
           species: appState.localProfile.species === 'cat' ? 'fox' : 'cat',
           hat: 'crown',
           apronColor: APRON_COLORS[2],
-          x: 6.5,
-          y: 2.5,
+          x: sp1.x + 0.5,
+          y: sp1.y + 0.5,
           facing: -0.25,
           hands: [null, sigDishes[1]],
         },
       ];
 
-  sceneManager.setPreviewRestaurant(restId, layout.stations, previewChefs);
+  sceneManager.setPreviewRestaurant(restId, layout.stations, previewChefs, activeLevel?.id || null);
 }
 
 // ==================== KEYBOARD CONTROLS ====================
