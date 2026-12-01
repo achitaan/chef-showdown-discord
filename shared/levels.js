@@ -463,6 +463,30 @@ export const LEVELS = [
       },
     },
   },
+
+  // === WORLD 5: BRICK OVEN PIZZERIA (Levels 17–20) ===
+  {
+    id: 'lv17_corner_slice',
+    number: 17,
+    worldIndex: 5,
+    restaurantId: 'pizzeria',
+    name: 'Corner Slice Shop',
+    mapTag: 'Open Hearth',
+    description: 'Open dough-tossing floor for cheesy garlic bread, Margherita pizza, and Italian soda.',
+    menuItems: ['garlic_bread', 'margherita_pizza', 'italian_soda'],
+    starThresholds: [450, 820, 1220],
+    spawnPace: 1.04,
+    vipChance: 0.12,
+    rushHourAt: 40,
+    floorTint: { floorA: '#f6ecde', floorB: '#e6d2ba' },
+    layout: {
+      interiorStations: [
+        { x: 4, y: 3, type: 'counter' },
+        { x: 5, y: 3, type: 'counter' },
+        { x: 6, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
