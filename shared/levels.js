@@ -124,6 +124,35 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv4_highway_drivethru',
+    number: 4,
+    worldIndex: 1,
+    restaurantId: 'burger_diner',
+    name: 'Highway Drive-Thru',
+    mapTag: 'Diagonal Split',
+    description: 'High-speed diagonal chicane with a 3rd grill and full Deluxe Burger menu.',
+    menuItems: ['classic_burger', 'cheeseburger', 'veggie_burger', 'deluxe_burger', 'crispy_fries', 'soda'],
+    starThresholds: [550, 960, 1400],
+    spawnPace: 0.92,
+    vipChance: 0.20,
+    rushHourAt: 45,
+    floorTint: { floorA: '#f2e4d0', floorB: '#deb896' },
+    layout: {
+      interiorStations: [
+        { x: 2, y: 2, type: 'pillar', style: 'diner' },
+        { x: 3, y: 2, type: 'counter' },
+        { x: 4, y: 2, type: 'counter' },
+        { x: 5, y: 3, type: 'chopping_board' },
+        { x: 6, y: 4, type: 'counter' },
+        { x: 7, y: 4, type: 'counter' },
+        { x: 8, y: 4, type: 'pillar', style: 'diner' },
+      ],
+      backWallOverrides: {
+        4: { type: 'grill' },
+      },
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
