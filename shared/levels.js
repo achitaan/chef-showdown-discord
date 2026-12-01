@@ -537,6 +537,35 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv20_grand_finale',
+    number: 20,
+    worldIndex: 5,
+    restaurantId: 'pizzeria',
+    name: 'Grand Chef Finale',
+    mapTag: 'Master Arena',
+    description: 'Four stone columns frame the ultimate 4-oven championship kitchen with Supreme Pizzas.',
+    menuItems: ['garlic_bread', 'margherita_pizza', 'pepperoni_pizza', 'veggie_pizza', 'supreme_pizza', 'italian_soda'],
+    starThresholds: [720, 1250, 1800],
+    spawnPace: 0.84,
+    vipChance: 0.30,
+    rushHourAt: 55,
+    floorTint: { floorA: '#f5e4cd', floorB: '#ddb991' },
+    layout: {
+      interiorStations: [
+        { x: 2, y: 2, type: 'pillar', style: 'stone' },
+        { x: 8, y: 2, type: 'pillar', style: 'stone' },
+        { x: 2, y: 4, type: 'pillar', style: 'stone' },
+        { x: 8, y: 4, type: 'pillar', style: 'stone' },
+        { x: 4, y: 3, type: 'counter' },
+        { x: 5, y: 3, type: 'chopping_board' },
+        { x: 6, y: 3, type: 'counter' },
+      ],
+      backWallOverrides: {
+        8: { type: 'pizza_oven' },
+      },
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
