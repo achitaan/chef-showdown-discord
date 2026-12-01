@@ -23,7 +23,7 @@ import {
   combineItems,
 } from './recipes.js';
 import { buildKitchenLayout } from './kitchens.js';
-import { getLevelById, getDefaultLevelForRestaurant, computeStarsForLevel } from './levels.js';
+import { getLevelById, getDefaultLevelForRestaurant, computeStarsForLevel, getLevelModifier } from './levels.js';
 
 const CUSTOMER_SPECIES = ['cat', 'dog', 'bear', 'bunny', 'fox', 'panda', 'frog', 'raccoon'];
 const CUSTOMER_NAMES = [
@@ -52,8 +52,10 @@ export class ChefShowdownSim {
     this.levelId = this.level?.id || null;
     this.levelNumber = this.level?.number || 1;
     this.levelName = this.level?.name || RESTAURANTS[baseRestId].name;
+    this.levelTier = this.level?.tier || 'tour';
+    this.levelModifier = getLevelModifier(this.level?.modifier);
     this.restaurantId = this.level?.restaurantId || baseRestId;
-    this.mode = options.mode && GAME_MODES[options.mode] ? options.mode : 'coop_rush';
+    this.mode = options.mode && GAME_MODES[options.mode] ? options.mode : 'showdown_classic';
     this.isVersus = this.mode === 'versus';
     this.enablePowerups = options.enablePowerups !== false;
     this.duration = options.duration || GAME_MODES[this.mode].defaultDuration || GAME_MODES.endless.waveDuration;
@@ -105,6 +107,7 @@ export class ChefShowdownSim {
     // Teams state
     this.teams = {};
     const teamIds = this.isVersus ? ['red', 'blue'] : ['coop'];
+    const modeMaxHearts = GAME_MODES[this.mode]?.maxHearts ?? null;
     for (const tid of teamIds) {
       this.teams[tid] = {
         id: tid,
@@ -112,13 +115,15 @@ export class ChefShowdownSim {
         coins: 0,
         streak: 0,
         maxStreak: 0,
+        feverActive: false,
+        feverTriggers: 0,
         dishesServed: 0,
         ordersCompleted: 0,
         customersLost: 0,
         burntCount: 0,
         firesExtinguished: 0,
-        hearts: this.mode === 'endless' ? GAME_MODES.endless.maxHearts : null,
-        maxHearts: this.mode === 'endless' ? GAME_MODES.endless.maxHearts : null,
+        hearts: modeMaxHearts,
+        maxHearts: modeMaxHearts,
         upgrades: { speed: 0, cook: 0, chop: 0, nonstick: 0, patience: 0, tips: 0 },
         customers: [],
         spawnCooldown: 1.0,
@@ -226,6 +231,8 @@ export class ChefShowdownSim {
       aiThinkTimer: 0.4 + Math.random() * 0.4,
       stats: {
         dishesServed: 0,
+        cashEarned: 0,
+        doubleServes: 0,
         chopsDone: 0,
         itemsCooked: 0,
         firesPutOut: 0,
@@ -270,7 +277,7 @@ export class ChefShowdownSim {
     const menu = this.activeMenu || this.restaurant.menu;
     const tier1 = menu.filter((m) => m.tier === 1);
     const all = menu;
-    const vipChance = this.level?.vipChance ?? 0.08;
+    const vipChance = Math.min(0.55, (this.level?.vipChance ?? 0.08) + (this.levelModifier?.vipBonus || 0));
 
     for (let i = 0; i < count; i++) {
       const idx = this.orderDeck.length;
@@ -328,7 +335,7 @@ export class ChefShowdownSim {
       spec = this.orderDeck[team.orderIndex++];
     }
 
-    const patienceMult = 1 + team.upgrades.patience * 0.22;
+    const patienceMult = (1 + team.upgrades.patience * 0.22) * (this.levelModifier?.patienceMult || 1.0);
     const waveScale = this.mode === 'endless' ? Math.max(0.72, 1 - (this.wave - 1) * 0.05) : 1;
     const maxPatience = Math.round(spec.basePatience * patienceMult * waveScale * (spec.vip ? 0.78 : 1));
 
@@ -477,6 +484,7 @@ export class ChefShowdownSim {
     if (this.isVersus && station.team !== chef.team) return false;
 
     if (replace) {
+      this._cancelWork(chef);
       chef.actionQueue = [];
     }
     if (chef.actionQueue.length >= MAX_ACTION_QUEUE) {
@@ -507,6 +515,32 @@ export class ChefShowdownSim {
       path,
     });
 
+    return true;
+  }
+
+  queueWalkTile(playerId, gx, gy) {
+    const chef = this.chefs.get(playerId);
+    if (!chef || this.phase !== 'playing') return false;
+    const tx = Math.floor(gx);
+    const ty = Math.floor(gy);
+    if (!this._isTileWalkable(tx, ty, chef.team)) return false;
+
+    const startX = Math.floor(chef.x);
+    const startY = Math.floor(chef.y);
+    const path = this._findPath(startX, startY, tx, ty, chef.team);
+    if (!path) return false;
+
+    this._cancelWork(chef);
+    chef.input.dx = 0;
+    chef.input.dy = 0;
+    chef.actionQueue = [{
+      stationId: null,
+      walkOnly: true,
+      stationX: tx,
+      stationY: ty,
+      targetTile: { x: tx, y: ty },
+      path,
+    }];
     return true;
   }
 
@@ -683,7 +717,8 @@ export class ChefShowdownSim {
           team.customers.splice(i, 1);
           team.customersLost += 1;
           team.streak = 0;
-          if (this.mode === 'endless') {
+          team.feverActive = false;
+          if (team.hearts !== null) {
             team.hearts = Math.max(0, team.hearts - 1);
           } else {
             team.score = Math.max(0, team.score - 50);
@@ -695,7 +730,7 @@ export class ChefShowdownSim {
             y: cust.y,
             heartsRemaining: team.hearts,
           });
-          if (this.mode === 'endless' && team.hearts <= 0) {
+          if (team.hearts !== null && team.hearts <= 0) {
             this._finishMatch('hearts_depleted');
             return;
           }
@@ -703,7 +738,7 @@ export class ChefShowdownSim {
       }
     }
 
-    // Update stations (cooking, burning, fire, drink brewing)
+    // Update stations (cooking, burning, fire, drink brewing, auto-prep chopping)
     this._updateStations(dt);
 
     // Update chefs (movement, pathfinding, chopping, extinguishing, AI)
@@ -745,14 +780,44 @@ export class ChefShowdownSim {
   }
 
   _updateStations(dt) {
+    const modCookMult = this.levelModifier?.cookMult || 1.0;
     for (const st of this.stations.values()) {
       const team = this.teams[st.team];
       if (!team) continue;
 
       const cookUpgrade = 1 + team.upgrades.cook * 0.2;
       const smokePenalty = team.chiliSmokeTimer > 0 ? 0.75 : 1.0;
-      const cookSpeed = cookUpgrade * smokePenalty;
+      const cookSpeed = cookUpgrade * smokePenalty * modCookMult;
       const nonstickMult = 1 + team.upgrades.nonstick * 0.4;
+
+      // Discord Chef Showdown Auto-Prep: chopping boards keep chopping passively (0.65x) even after chef sprints away!
+      if (st.type === 'chopping_board' && st.state === 'chopping' && st.item && !st.reservedBy) {
+        const rec = CHOP_RECIPES[st.item];
+        if (rec) {
+          const passiveChopSpeed = 0.65 * (1 + team.upgrades.chop * 0.3) * modCookMult;
+          st.cookElapsed += dt * passiveChopSpeed;
+          st.progress = Math.min(1, st.cookElapsed / rec.time);
+          if (st.progress >= 1) {
+            st.item = rec.output;
+            st.state = 'idle';
+            st.progress = 0;
+            st.cookElapsed = 0;
+            this.emitEvent('chop_done', {
+              playerId: null,
+              stationId: st.id,
+              item: rec.output,
+              autoPrep: true,
+              x: st.x + 0.5,
+              y: st.y + 0.5,
+            });
+          }
+        } else {
+          st.state = 'idle';
+          st.progress = 0;
+          st.cookElapsed = 0;
+        }
+        continue;
+      }
 
       // Drink brewing
       if (DRINK_STATIONS[st.type] && st.state === 'brewing') {
@@ -856,21 +921,48 @@ export class ChefShowdownSim {
       const st = this.stations.get(chef.workingStationId);
       if (st && st.reservedBy === chef.id) {
         st.reservedBy = null;
-        if (st.state === 'chopping') st.state = 'idle';
+        // Keep chopping boards in 'chopping' state so Auto-Prep continues passively when chef multitasks!
+        if (st.state === 'chopping' && (!st.item || !CHOP_RECIPES[st.item])) {
+          st.state = 'idle';
+        }
       }
       chef.workingStationId = null;
       chef.workType = null;
     }
   }
 
+  // Helper: Give item to chef with Discord Chef Showdown Instant Auto-Combine!
+  _giveItemToChef(chef, item, x, y) {
+    if (!item) return false;
+    // 1. Instant Auto-Combine if either hand combines cleanly with the picked-up item!
+    for (const idx of [0, 1]) {
+      const merged = combineItems(chef.hands[idx], item);
+      if (merged) {
+        chef.hands[idx] = merged;
+        this.emitEvent('item_combined', { playerId: chef.id, item: merged, x, y });
+        return true;
+      }
+    }
+    // 2. Otherwise place into first free hand
+    const slot = chef.hands[0] === null ? 0 : chef.hands[1] === null ? 1 : -1;
+    if (slot !== -1) {
+      chef.hands[slot] = item;
+      this.emitEvent('pickup', { playerId: chef.id, item, x, y });
+      return true;
+    }
+    return false;
+  }
+
   _updateChefMovementAndWork(chef, dt) {
     const team = this.teams[chef.team];
     const speedUpgrade = 1 + (team?.upgrades.speed || 0) * 0.16;
     const rushBuff = (team?.speedRushTimer || 0) > 0 ? 1.35 : 1.0;
+    const feverBuff = team?.feverActive ? 1.22 : 1.0;
+    const modSpeed = this.levelModifier?.speedMult || 1.0;
     const dashMult = chef.dashTimer > 0 ? CHEF_DASH_MULTIPLIER : 1.0;
-    const speed = CHEF_BASE_SPEED * speedUpgrade * rushBuff * dashMult;
+    const speed = CHEF_BASE_SPEED * speedUpgrade * rushBuff * feverBuff * modSpeed * dashMult;
 
-    // 1. Continue active work (chopping or extinguishing)
+    // 1. Continue active work (chopping with 2x Chef Boost, or extinguishing)
     if (chef.workingStationId) {
       const st = this.stations.get(chef.workingStationId);
       if (!st) {
@@ -880,7 +972,8 @@ export class ChefShowdownSim {
         if (!rec) {
           this._cancelWork(chef);
         } else {
-          const chopSpeed = (1 + (team?.upgrades.chop || 0) * 0.3) * rushBuff;
+          // Active chef standing at chopping board chops over 2x faster (1.45x vs 0.65x auto-prep)!
+          const chopSpeed = 1.45 * (1 + (team?.upgrades.chop || 0) * 0.3) * rushBuff * feverBuff;
           st.state = 'chopping';
           st.cookElapsed += dt * chopSpeed;
           st.progress = Math.min(1, st.cookElapsed / rec.time);
@@ -894,10 +987,8 @@ export class ChefShowdownSim {
             chef.workingStationId = null;
             chef.workType = null;
             chef.stats.chopsDone += 1;
-            // Snappy QoL: auto-pick chopped item if chef has a free hand!
-            const freeSlot = chef.hands[0] === null ? 0 : chef.hands[1] === null ? 1 : -1;
-            if (freeSlot !== -1) {
-              chef.hands[freeSlot] = st.item;
+            // Snappy QoL: auto-pick (and auto-combine!) chopped item right into chef's hands!
+            if (this._giveItemToChef(chef, st.item, st.x + 0.5, st.y + 0.5)) {
               st.item = null;
             }
             this.emitEvent('chop_done', {
@@ -958,11 +1049,11 @@ export class ChefShowdownSim {
       return;
     }
 
-    // 3. Action Queue movement
+    // 3. Action Queue movement (station taps + floor walk taps!)
     if (chef.actionQueue.length > 0) {
       const current = chef.actionQueue[0];
-      const st = this.stations.get(current.stationId);
-      if (!st) {
+      const st = current.stationId ? this.stations.get(current.stationId) : null;
+      if (!current.walkOnly && !st) {
         chef.actionQueue.shift();
         return;
       }
@@ -990,12 +1081,14 @@ export class ChefShowdownSim {
         }
       }
 
-      // Arrived at target adjacent tile! Face station and interact!
+      // Arrived at target tile!
       chef.vx = 0;
       chef.vy = 0;
-      chef.facing = Math.atan2((st.x + 0.5) - chef.x, (st.y + 0.5) - chef.y);
       chef.actionQueue.shift();
-      this._interactWithStation(chef, st);
+      if (!current.walkOnly && st) {
+        chef.facing = Math.atan2((st.x + 0.5) - chef.x, (st.y + 0.5) - chef.y);
+        this._interactWithStation(chef, st);
+      }
       return;
     }
 
@@ -1096,28 +1189,16 @@ export class ChefShowdownSim {
       return this._tryServeAtWindow(chef, st);
     }
 
-    // 5. Ingredient Crate
+    // 5. Ingredient Crate (Discord Chef Showdown Instant Auto-Combine on Pickup!)
     if (st.type === 'crate') {
-      const slot = freeHand();
-      if (slot !== -1) {
-        chef.hands[slot] = st.item;
-        this.emitEvent('pickup', { playerId: chef.id, item: st.item, x: st.x + 0.5, y: st.y + 0.5 });
+      if (this._giveItemToChef(chef, st.item, st.x + 0.5, st.y + 0.5)) {
         return true;
-      }
-      // If both hands are full, check if either hand directly combines with this crate's ingredient!
-      for (const idx of [0, 1]) {
-        const merged = combineItems(chef.hands[idx], st.item);
-        if (merged) {
-          chef.hands[idx] = merged;
-          this.emitEvent('item_combined', { playerId: chef.id, item: merged, x: st.x + 0.5, y: st.y + 0.5 });
-          return true;
-        }
       }
       this.emitEvent('hint', { playerId: chef.id, text: 'Hands full!', x: chef.x, y: chef.y });
       return false;
     }
 
-    // 6. Drink Dispensers (Soda / Matcha / Latte / Italian Soda)
+    // 6. Drink Dispensers (Soda / Matcha / Latte / Italian Soda / Ramune / Boba / etc.)
     if (DRINK_STATIONS[st.type]) {
       if (st.state === 'idle') {
         st.state = 'brewing';
@@ -1127,14 +1208,11 @@ export class ChefShowdownSim {
         return true;
       }
       if (st.state === 'done' && st.item) {
-        const slot = freeHand();
-        if (slot !== -1) {
-          chef.hands[slot] = st.item;
+        if (this._giveItemToChef(chef, st.item, st.x + 0.5, st.y + 0.5)) {
           st.item = null;
           st.state = 'idle';
           st.progress = 0;
           st.cookElapsed = 0;
-          this.emitEvent('pickup', { playerId: chef.id, item: chef.hands[slot], x: st.x + 0.5, y: st.y + 0.5 });
           return true;
         }
         this.emitEvent('hint', { playerId: chef.id, text: 'Need a free hand!', x: chef.x, y: chef.y });
@@ -1142,10 +1220,10 @@ export class ChefShowdownSim {
       return false;
     }
 
-    // 7. Chopping Board
+    // 7. Chopping Board (Auto-Prep + 2x Chef Boost + Instant Auto-Combine pickup!)
     if (st.type === 'chopping_board') {
       if (!st.item) {
-        // Put choppable item down & start chopping immediately!
+        // Put choppable item down & start chopping immediately (keeps auto-prepping even if you sprint away!)
         for (const idx of [0, 1]) {
           if (chef.hands[idx] && CHOP_RECIPES[chef.hands[idx]]) {
             st.item = chef.hands[idx];
@@ -1162,35 +1240,25 @@ export class ChefShowdownSim {
         }
         return false;
       }
-      // Board already has an unchopped item -> resume chopping!
+      // Board already has an unchopped item -> boost chopping at 2x speed!
       if (CHOP_RECIPES[st.item]) {
         st.reservedBy = chef.id;
+        st.state = 'chopping';
         chef.workingStationId = st.id;
         chef.workType = 'chop';
         this.emitEvent('chop_start', { playerId: chef.id, stationId: st.id, x: st.x + 0.5, y: st.y + 0.5 });
         return true;
       }
-      // Board has finished item -> try combine or pick up!
-      for (const idx of [0, 1]) {
-        const merged = combineItems(st.item, chef.hands[idx]);
-        if (merged) {
-          st.item = merged;
-          chef.hands[idx] = null;
-          this.emitEvent('item_combined', { playerId: chef.id, item: merged, x: st.x + 0.5, y: st.y + 0.5 });
-          return true;
-        }
-      }
-      const slot = freeHand();
-      if (slot !== -1) {
-        chef.hands[slot] = st.item;
+      // Board has finished item -> instant auto-combine or pick up straight into hand!
+      if (this._giveItemToChef(chef, st.item, st.x + 0.5, st.y + 0.5)) {
         st.item = null;
-        this.emitEvent('pickup', { playerId: chef.id, item: chef.hands[slot], x: st.x + 0.5, y: st.y + 0.5 });
         return true;
       }
+      this.emitEvent('hint', { playerId: chef.id, text: 'Hands full!', x: chef.x, y: chef.y });
       return false;
     }
 
-    // 8. Cooking Appliances (Grill / Fryer / Rice Cooker / Waffle Iron / Pizza Oven)
+    // 8. Cooking Appliances (Grill / Fryer / Rice Cooker / Waffle Iron / Pizza Oven / Pot / Smoker / Steamer / Churner)
     if (APPLIANCE_RECIPES[st.type]) {
       const appRecipes = APPLIANCE_RECIPES[st.type];
       // Empty appliance -> put valid cookable item in
@@ -1213,14 +1281,23 @@ export class ChefShowdownSim {
         return false;
       }
 
-      // Done cooking -> Smart swap with raw item, OR direct combine, OR pick up!
+      // Done cooking -> Smart swap with raw item, OR instant auto-combine, OR pick up!
       if (st.state === 'done') {
         // Check if chef holds a raw cookable item for instant 1-tap swap!
         const rawIdx = chef.hands.findIndex((h) => h && appRecipes[h]);
         if (rawIdx !== -1) {
           const cooked = st.item;
           const raw = chef.hands[rawIdx];
-          chef.hands[rawIdx] = cooked;
+          chef.hands[rawIdx] = null;
+          // Auto-combine cooked item with chef's other hand if compatible, else place in rawIdx!
+          const otherIdx = rawIdx === 0 ? 1 : 0;
+          const merged = combineItems(chef.hands[otherIdx], cooked);
+          if (merged) {
+            chef.hands[otherIdx] = merged;
+            this.emitEvent('item_combined', { playerId: chef.id, item: merged, x: st.x + 0.5, y: st.y + 0.5 });
+          } else {
+            chef.hands[rawIdx] = cooked;
+          }
           st.item = raw;
           st.state = 'cooking';
           st.progress = 0;
@@ -1231,30 +1308,13 @@ export class ChefShowdownSim {
           this.emitEvent('cook_start', { playerId: chef.id, stationId: st.id, item: raw, x: st.x + 0.5, y: st.y + 0.5 });
           return true;
         }
-        // Check direct combine if hands are full (or even if holding Bun!)
-        for (const idx of [0, 1]) {
-          const merged = combineItems(chef.hands[idx], st.item);
-          if (merged) {
-            chef.hands[idx] = merged;
-            st.item = null;
-            st.state = 'idle';
-            st.progress = 0;
-            st.cookElapsed = 0;
-            st.burnProgress = 0;
-            this.emitEvent('item_combined', { playerId: chef.id, item: merged, x: st.x + 0.5, y: st.y + 0.5 });
-            return true;
-          }
-        }
-        // Standard pick up
-        const slot = freeHand();
-        if (slot !== -1) {
-          chef.hands[slot] = st.item;
+        // Auto-combine or pick up straight into hand!
+        if (this._giveItemToChef(chef, st.item, st.x + 0.5, st.y + 0.5)) {
           st.item = null;
           st.state = 'idle';
           st.progress = 0;
           st.cookElapsed = 0;
           st.burnProgress = 0;
-          this.emitEvent('pickup', { playerId: chef.id, item: chef.hands[slot], x: st.x + 0.5, y: st.y + 0.5 });
           return true;
         }
         this.emitEvent('hint', { playerId: chef.id, text: 'Hands full!', x: chef.x, y: chef.y });
@@ -1283,22 +1343,9 @@ export class ChefShowdownSim {
     // 9. Prep / Assembly Counter
     if (st.type === 'counter') {
       if (st.item) {
-        // Try combining either held item with the counter item!
-        for (const idx of [0, 1]) {
-          const merged = combineItems(st.item, chef.hands[idx]);
-          if (merged) {
-            st.item = merged;
-            chef.hands[idx] = null;
-            this.emitEvent('item_combined', { playerId: chef.id, item: merged, x: st.x + 0.5, y: st.y + 0.5 });
-            return true;
-          }
-        }
-        // Otherwise pick up if free hand
-        const slot = freeHand();
-        if (slot !== -1) {
-          chef.hands[slot] = st.item;
+        // Instant Auto-Combine straight into chef's hand OR pick up!
+        if (this._giveItemToChef(chef, st.item, st.x + 0.5, st.y + 0.5)) {
           st.item = null;
-          this.emitEvent('pickup', { playerId: chef.id, item: chef.hands[slot], x: st.x + 0.5, y: st.y + 0.5 });
           return true;
         }
         // Otherwise swap with hand 0 (don't drop extinguisher on counter if possible)
@@ -1312,8 +1359,7 @@ export class ChefShowdownSim {
         }
         return false;
       } else {
-        // Empty counter: if chef holds 2 combinable items, merge them onto counter?
-        // Placing one item gives full control; if chef holds two combinable items, combine them right onto counter!
+        // Empty counter: if chef holds 2 combinable items, merge them onto counter!
         const handMerge = combineItems(chef.hands[0], chef.hands[1]);
         if (handMerge) {
           st.item = handMerge;
@@ -1352,7 +1398,7 @@ export class ChefShowdownSim {
       return false;
     }
 
-    let servedAnything = false;
+    let servedCount = 0;
     for (const cust of candidates) {
       let servedToThisCust = false;
       for (const idx of [0, 1]) {
@@ -1361,10 +1407,11 @@ export class ChefShowdownSim {
         const needed = cust.items.find((it) => !it.served && it.itemId === held);
         if (needed) {
           needed.served = true;
+          needed.servedBy = chef.id;
           chef.hands[idx] = null;
           chef.stats.dishesServed += 1;
           team.dishesServed += 1;
-          servedAnything = true;
+          servedCount += 1;
           servedToThisCust = true;
           // Refresh customer patience slightly on partial combo serve!
           cust.patience = Math.min(cust.maxPatience, cust.patience + 6);
@@ -1383,14 +1430,31 @@ export class ChefShowdownSim {
         this._completeCustomerOrder(chef, team, cust);
       }
 
-      // If we served to the targeted customer, stop (don't teleport food across windows unless target didn't match)
+      // If we served to the targeted customer and have no matching second dish left, stop
+      if (servedToThisCust && !chef.hands[0] && !chef.hands[1]) break;
       if (servedToThisCust) break;
     }
 
-    if (!servedAnything) {
+    // Discord Chef Showdown Double-Serve Bonus: delivering 2 dishes in one stop awards +$35!
+    if (servedCount >= 2) {
+      const bonus = 35;
+      team.score += bonus;
+      team.coins += 20;
+      chef.stats.cashEarned += bonus;
+      chef.stats.doubleServes += 1;
+      this.emitEvent('double_serve', {
+        playerId: chef.id,
+        team: chef.team,
+        bonus,
+        x: st.x + 0.5,
+        y: st.y + 0.5,
+      });
+    }
+
+    if (servedCount === 0) {
       this.emitEvent('hint', { playerId: chef.id, text: 'Wrong dish for order!', x: st.x + 0.5, y: st.y + 0.5 });
     }
-    return servedAnything;
+    return servedCount > 0;
   }
 
   _completeCustomerOrder(chef, team, cust) {
@@ -1400,6 +1464,18 @@ export class ChefShowdownSim {
     team.ordersCompleted += 1;
     team.streak += 1;
     if (team.streak > team.maxStreak) team.maxStreak = team.streak;
+
+    // Trigger Discord Chef Showdown SHOWTIME FEVER on streak threshold!
+    const feverAt = this.levelModifier?.feverAt || 5;
+    if (team.streak >= feverAt && !team.feverActive) {
+      team.feverActive = true;
+      team.feverTriggers += 1;
+      this.emitEvent('showtime_fever', {
+        playerId: chef.id,
+        team: team.id,
+        streak: team.streak,
+      });
+    }
 
     const patienceRatio = Math.max(0, cust.patience / cust.maxPatience);
     const basePoints = cust.items.reduce((sum, it) => sum + (ITEMS[it.itemId]?.points || 100), 0);
@@ -1417,14 +1493,24 @@ export class ChefShowdownSim {
 
     const rushTipMult = this.rushHourActive ? 2.0 : 1.0;
     const tipUpgradeMult = 1 + team.upgrades.tips * 0.25;
-    const tipPoints = Math.round((basePoints * speedTipMult + comboBonus) * rushTipMult * tipUpgradeMult);
+    const modTipMult = this.levelModifier?.tipMult || 1.0;
+    const feverCashMult = team.feverActive ? 1.25 : 1.0;
+    const tipPoints = Math.round((basePoints * speedTipMult + comboBonus) * rushTipMult * tipUpgradeMult * modTipMult);
 
     const comboInfo = getComboInfo(team.streak);
-    const totalPoints = Math.round((basePoints + tipPoints) * comboInfo.mult);
+    const totalPoints = Math.round((basePoints + tipPoints) * comboInfo.mult * feverCashMult);
     const coinsEarned = Math.round((basePoints * 0.45 + tipPoints * 0.7) * tipUpgradeMult);
 
     team.score += totalPoints;
     team.coins += coinsEarned;
+
+    // Attribute earned Cash ($) fairly across contributing chefs for live #1 Crown & End Podium!
+    const contributors = cust.items.map((it) => it.servedBy || chef.id);
+    const sharePerDish = Math.round(totalPoints / Math.max(1, contributors.length));
+    for (const cid of contributors) {
+      const c = this.chefs.get(cid);
+      if (c) c.stats.cashEarned += sharePerDish;
+    }
 
     // PvP Showdown Power-up charging (every 3 completed orders grants a boost!)
     let earnedPowerup = null;
@@ -1449,6 +1535,7 @@ export class ChefShowdownSim {
       coins: coinsEarned,
       streak: team.streak,
       comboLabel: comboInfo.label,
+      feverActive: team.feverActive,
       rating,
       earnedPowerup,
     });
@@ -1789,10 +1876,14 @@ export class ChefShowdownSim {
       this.winner = 'coop';
     }
 
-    // Compute fun Chef Showdown MVP Awards!
+    // Compute fun Chef Showdown MVP Awards & Top Chef Podium!
     const chefs = [...this.chefs.values()];
     const awards = [];
     if (chefs.length > 0) {
+      const topEarner = [...chefs].sort((a, b) => b.stats.cashEarned - a.stats.cashEarned)[0];
+      if (topEarner.stats.cashEarned > 0) {
+        awards.push({ title: 'Top Earner', icon: '👑', chefName: topEarner.name, value: `$${topEarner.stats.cashEarned.toLocaleString()}` });
+      }
       const topServer = [...chefs].sort((a, b) => b.stats.dishesServed - a.stats.dishesServed)[0];
       if (topServer.stats.dishesServed > 0) {
         awards.push({ title: 'Order Machine', icon: '🍽️', chefName: topServer.name, value: `${topServer.stats.dishesServed} dishes` });
@@ -1821,6 +1912,24 @@ export class ChefShowdownSim {
       winner: this.winner,
       stars: this.starsEarned || 0,
     });
+  }
+
+  _buildPodium() {
+    return [...this.chefs.values()]
+      .sort((a, b) => (b.stats.cashEarned - a.stats.cashEarned) || (b.stats.dishesServed - a.stats.dishesServed))
+      .map((c, idx) => ({
+        rank: idx + 1,
+        id: c.id,
+        name: c.name,
+        species: c.species,
+        hat: c.hat,
+        apronColor: c.apronColor,
+        team: c.team,
+        isAI: c.isAI,
+        cashEarned: c.stats.cashEarned,
+        dishesServed: c.stats.dishesServed,
+        doubleServes: c.stats.doubleServes,
+      }));
   }
 
   // === SERIALIZABLE SNAPSHOT FOR NETWORK SYNC ===
@@ -1869,6 +1978,7 @@ export class ChefShowdownSim {
         callout: c.callout ? { text: c.callout.text, emoji: c.callout.emoji } : null,
         queue: c.actionQueue.map((q) => ({
           stationId: q.stationId,
+          walkOnly: Boolean(q.walkOnly),
           x: q.stationX,
           y: q.stationY,
           path: q.path,
@@ -1877,18 +1987,32 @@ export class ChefShowdownSim {
       });
     }
 
+    const podium = this._buildPodium();
+    const topChefId = podium.length > 0 && podium[0].cashEarned > 0 ? podium[0].id : null;
+
     return {
       restaurantId: this.restaurantId,
       levelId: this.levelId,
       levelNumber: this.levelNumber,
       levelName: this.levelName,
+      levelTier: this.levelTier,
       levelMapTag: this.level?.mapTag || null,
+      levelModifier: {
+        id: this.levelModifier.id,
+        name: this.levelModifier.name,
+        badge: this.levelModifier.badge,
+        icon: this.levelModifier.icon,
+        color: this.levelModifier.color,
+        desc: this.levelModifier.desc,
+      },
+      feverThreshold: this.levelModifier.feverAt || 5,
       starThresholds: this.level?.starThresholds || STAR_THRESHOLDS[this.restaurantId] || [550, 1100, 1750],
       mode: this.mode,
       isVersus: this.isVersus,
       width: this.layout.width,
       height: this.layout.height,
       phase: this.phase,
+      finishReason: this.finishReason || null,
       countdownTimer: Number(this.countdownTimer.toFixed(2)),
       timeRemaining: Number(this.timeRemaining.toFixed(2)),
       elapsedTime: Number(this.elapsedTime.toFixed(2)),
@@ -1899,6 +2023,8 @@ export class ChefShowdownSim {
       teams: this.teams,
       stations,
       chefs,
+      topChefId,
+      podium,
       winner: this.winner,
       starsEarned: this.starsEarned || 0,
       mvpAwards: this.mvpAwards,
