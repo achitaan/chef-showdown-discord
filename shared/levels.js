@@ -201,6 +201,32 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv7_koi_courtyard',
+    number: 7,
+    worldIndex: 2,
+    restaurantId: 'sushi_bar',
+    name: 'Koi Courtyard',
+    mapTag: 'Zen Pillars',
+    description: 'Four glowing zen lantern pillars surround a vertical bar for fresh Avocado Maki.',
+    menuItems: ['salmon_nigiri', 'tuna_nigiri', 'kappa_maki', 'california_roll', 'matcha_tea'],
+    starThresholds: [520, 920, 1340],
+    spawnPace: 0.96,
+    vipChance: 0.16,
+    rushHourAt: 45,
+    floorTint: { floorA: '#e5e9dc', floorB: '#d1dbc2' },
+    layout: {
+      interiorStations: [
+        { x: 3, y: 2, type: 'pillar', style: 'bamboo' },
+        { x: 7, y: 2, type: 'pillar', style: 'bamboo' },
+        { x: 3, y: 4, type: 'pillar', style: 'bamboo' },
+        { x: 7, y: 4, type: 'pillar', style: 'bamboo' },
+        { x: 5, y: 2, type: 'counter' },
+        { x: 5, y: 3, type: 'chopping_board' },
+        { x: 5, y: 4, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
