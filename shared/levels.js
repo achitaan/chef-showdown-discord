@@ -75,6 +75,30 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv2_rush_counter',
+    number: 2,
+    worldIndex: 1,
+    restaurantId: 'burger_diner',
+    name: 'Rush Hour Counter',
+    mapTag: 'Center Island',
+    description: 'Classic 5-tile retro diner island as cheeseburgers join the lunch rush.',
+    menuItems: ['classic_burger', 'cheeseburger', 'crispy_fries', 'soda'],
+    starThresholds: [420, 760, 1120],
+    spawnPace: 1.08,
+    vipChance: 0.10,
+    rushHourAt: 35,
+    floorTint: { floorA: '#f7efe2', floorB: '#e8d7be' },
+    layout: {
+      interiorStations: [
+        { x: 3, y: 3, type: 'counter' },
+        { x: 4, y: 3, type: 'counter' },
+        { x: 5, y: 3, type: 'counter' },
+        { x: 6, y: 3, type: 'counter' },
+        { x: 7, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
