@@ -75,17 +75,39 @@ export class HudUI {
   handleEvents(events) {
     for (const ev of events) {
       if (ev.type === 'order_completed') {
+        const tipStr = ev.tip > 0 ? `+$${ev.tip} TIP • ` : '';
+        const streakStr = ev.feverActive
+          ? ' • ⚡ FEVER!'
+          : ev.streak >= 3
+            ? ` • ${ev.comboLabel}`
+            : '';
         this.spawnFloatingPopup({
-          text: `+${ev.points}`,
-          sub: `${ev.rating}${ev.streak >= 3 ? ` • ${ev.comboLabel}` : ''}`,
-          color: '#34c759',
+          text: `+$${ev.points}`,
+          sub: `${tipStr}${ev.rating}${streakStr}`,
+          color: ev.feverActive ? '#ffd147' : '#34c759',
           worldX: ev.x,
           worldY: ev.y,
         });
+      } else if (ev.type === 'double_serve') {
+        this.spawnFloatingPopup({
+          text: `⚡ DOUBLE SERVE +$${ev.bonus}!`,
+          sub: '2-HAND COMBO',
+          color: '#ffd147',
+          worldX: ev.x,
+          worldY: ev.y + 0.3,
+        });
+      } else if (ev.type === 'showtime_fever') {
+        this.spawnFloatingPopup({
+          text: '⚡ SHOWTIME FEVER!',
+          sub: '+22% SPEED • BONUS CASH!',
+          color: '#ffbe0b',
+          worldX: ev.team === 'blue' ? 17.5 : 5.5,
+          worldY: 2.2,
+        });
       } else if (ev.type === 'customer_left') {
         this.spawnFloatingPopup({
-          text: 'LEFT ANGRY!',
-          sub: ev.heartsRemaining !== null ? '💔 -1 Heart' : '-50 pts',
+          text: '🤬 WALKED OUT!',
+          sub: ev.heartsRemaining !== null ? '💔 -1 Strike' : '-$50',
           color: '#e6493a',
           worldX: ev.x,
           worldY: ev.y,
@@ -109,6 +131,13 @@ export class HudUI {
     }
   }
 
+  _customerMood(ratio) {
+    if (ratio >= 0.65) return '😊';
+    if (ratio >= 0.35) return '🙂';
+    if (ratio >= 0.16) return '😠';
+    return '🤬';
+  }
+
   renderHud(state, myPlayerId, audio) {
     if (!this.visible || !state) return;
 
@@ -118,6 +147,8 @@ export class HudUI {
     const myTeam = state.teams[myTeamId] || state.teams.coop;
     const combo = getComboInfo(myTeam?.streak || 0);
     const canCombine = Boolean(me && combineItems(me.hands[0], me.hands[1]));
+    const feverActive = Boolean(myTeam?.feverActive);
+    const feverAt = state.feverThreshold || 5;
 
     // Build top bar + tickets + bottom tray cleanly
     const tickets = (myTeam?.customers || []).slice().sort((a, b) => a.slotIndex - b.slotIndex);
@@ -130,6 +161,7 @@ export class HudUI {
       cd: Math.ceil(state.countdownTimer),
       w: state.wave,
       r: state.rushHourActive,
+      fv: feverActive,
       s: myTeam?.score,
       rs: state.teams.red?.score,
       bs: state.teams.blue?.score,
@@ -158,22 +190,24 @@ export class HudUI {
       const rPct = rScore === bScore ? 50 : Math.max(12, Math.min(88, Math.round((rScore / total) * 100)));
       versusBarHtml = `
         <div class="pvp-bar">
-          <div class="pvp-team red">🌶️ CHILI <strong>${rScore.toLocaleString()}</strong></div>
+          <div class="pvp-team red">🌶️ CHILI <strong>$${rScore.toLocaleString()}</strong></div>
           <div class="pvp-track">
             <div class="pvp-fill red" style="width:${rPct}%"></div>
             <div class="pvp-fill blue" style="width:${100 - rPct}%"></div>
           </div>
-          <div class="pvp-team blue"><strong>${bScore.toLocaleString()}</strong> BERRY 🫐</div>
+          <div class="pvp-team blue"><strong>$${bScore.toLocaleString()}</strong> BERRY 🫐</div>
         </div>
       `;
     }
 
     const levelBannerText = state.levelNumber ? `LV ${state.levelNumber} • ${state.levelName}` : '';
+    const mod = state.levelModifier && state.levelModifier.id !== 'standard' ? state.levelModifier : null;
 
     const countdownHtml = state.phase === 'countdown' ? `
       <div class="countdown-overlay">
         <div class="countdown-badge">
           <div class="cd-label">${state.mode === 'endless' ? `WAVE ${state.wave}` : esc(levelBannerText || 'GET READY!')}</div>
+          ${mod ? `<div class="cd-mod-badge" style="background:${mod.color}">${esc(mod.badge)} • ${esc(mod.desc)}</div>` : ''}
           <div class="cd-num">${state.countdownTimer > 1.6 ? '3' : state.countdownTimer > 0.8 ? '2' : state.countdownTimer > 0.15 ? '1' : 'COOK!'}</div>
         </div>
       </div>
@@ -182,6 +216,7 @@ export class HudUI {
     const shopHtml = state.phase === 'shop' ? this._buildShopHtml(state, myTeam, myPlayerId) : '';
 
     const pwrDef = myTeam?.heldPowerup ? PVP_POWERUPS[myTeam.heldPowerup] : null;
+    const showHearts = myTeam && myTeam.maxHearts !== null && myTeam.maxHearts !== undefined;
 
     this.root.innerHTML = `
       <div class="hud-top">
@@ -190,10 +225,11 @@ export class HudUI {
           ${tickets.map((cust) => {
             const ratio = Math.max(0, Math.min(1, cust.patience / Math.max(1, cust.maxPatience)));
             const barClass = ratio > 0.55 ? 'ok' : ratio > 0.28 ? 'warn' : 'crit';
+            const mood = this._customerMood(ratio);
             return `
-              <button class="order-ticket ${cust.vip ? 'vip' : ''} ${barClass === 'crit' ? 'shaking' : ''}" data-ticket-cust="${cust.id}" title="Click to serve ${esc(cust.name)}">
+              <button class="order-ticket ${cust.vip ? 'vip' : ''} ${barClass === 'crit' ? 'shaking' : ''}" data-ticket-cust="${cust.id}" title="Tap to serve ${esc(cust.name)}">
                 <div class="ticket-top">
-                  <span class="ticket-name">${cust.vip ? '👑 ' : ''}${esc(cust.name)}</span>
+                  <span class="ticket-name"><span class="ticket-mood">${mood}</span> ${cust.vip ? '👑 ' : ''}${esc(cust.name)}</span>
                   <span class="ticket-sec">${Math.ceil(cust.patience)}s</span>
                 </div>
                 <div class="ticket-items">
@@ -211,30 +247,38 @@ export class HudUI {
           }).join('')}
         </div>
 
-        <!-- CENTER CLOCK + LEVEL + RUSH / WAVE -->
+        <!-- CENTER CLOCK + LEVEL + SHOWTIME FEVER + HEARTS -->
         <div class="hud-center-cluster">
-          <div class="clock-pill ${state.rushHourActive ? 'rush' : ''}">
+          <div class="clock-pill ${state.rushHourActive ? 'rush' : ''} ${feverActive ? 'fever-glow' : ''}">
             ${state.mode === 'endless' ? `<span class="wave-tag">WAVE ${state.wave}</span>` : ''}
             <span class="clock-time">${formatClock(state.timeRemaining)}</span>
             ${state.rushHourActive ? `<span class="rush-tag">🔥 RUSH 2x</span>` : ''}
           </div>
-          ${levelBannerText ? `<div class="hud-level-pill">${esc(levelBannerText)}</div>` : ''}
-          ${state.mode === 'endless' && myTeam ? `
-            <div class="hearts-pill">
+          <div class="hud-meta-pills">
+            ${levelBannerText ? `<div class="hud-level-pill">${esc(levelBannerText)}</div>` : ''}
+            ${mod ? `<div class="hud-mod-pill" style="background:${mod.color}" title="${esc(mod.desc)}">${esc(mod.badge)}</div>` : ''}
+          </div>
+          ${feverActive ? `<div class="fever-banner-pill">⚡ SHOWTIME FEVER! • +22% SPEED &amp; BONUS CASH</div>` : ''}
+          ${showHearts ? `
+            <div class="hearts-pill" title="Customer patience strikes remaining">
               ${Array.from({ length: myTeam.maxHearts }).map((_, i) => `<span class="${i < myTeam.hearts ? 'heart-on' : 'heart-off'}">❤️</span>`).join('')}
-              <span class="coins-tag">💰 $${myTeam.coins}</span>
+              ${state.mode === 'endless' ? `<span class="coins-tag">💰 $${myTeam.coins}</span>` : `<span class="strikes-lbl">STRIKES</span>`}
             </div>
           ` : ''}
           ${versusBarHtml}
         </div>
 
-        <!-- TOP RIGHT SCORE + ACTIONS -->
+        <!-- TOP RIGHT CASH REGISTER + ACTIONS -->
         <div class="hud-right-cluster">
           ${!state.isVersus ? `
-            <div class="score-pill">
-              <div class="score-val">${(myTeam?.score || 0).toLocaleString()}</div>
+            <div class="score-pill ${feverActive ? 'fever' : ''}">
+              <div class="score-val">$${(myTeam?.score || 0).toLocaleString()}</div>
               <div class="score-sub">
-                ${myTeam?.streak >= 2 ? `<span class="combo-pill ${myTeam.streak >= 8 ? 'fever' : ''}">${combo.label} (${myTeam.streak}🔥)</span>` : '<span>SCORE</span>'}
+                ${feverActive
+                  ? `<span class="combo-pill fever">⚡ FEVER ${combo.label} (${myTeam.streak}🔥)</span>`
+                  : myTeam?.streak >= 2
+                    ? `<span class="combo-pill">${combo.label} • ${myTeam.streak}/${feverAt}🔥</span>`
+                    : '<span>CASH EARNED</span>'}
               </div>
             </div>
           ` : ''}
@@ -415,8 +459,14 @@ export class HudUI {
         const p = sceneManager.project(st.x + 0.5, 1.65, st.y + 0.5);
         if (p) {
           const pct = Math.round(st.progress * 100);
+          let chopLbl = '';
+          if (st.state === 'chopping') {
+            const activelyWorked = (state.chefs || []).some((ch) => ch.workingStationId === st.id);
+            chopLbl = activelyWorked ? '<div class="wp-tag boost">⚡ 2x CHOP</div>' : '<div class="wp-tag auto">AUTO-PREP</div>';
+          }
           parts.push(`
             <div class="world-progress" style="left:${p.x}px;top:${p.y}px">
+              ${chopLbl}
               <div class="wp-bar"><div class="wp-fill" style="width:${pct}%"></div></div>
             </div>
           `);
@@ -439,16 +489,18 @@ export class HudUI {
       }
     }
 
-    // 2. Customer 3D speech bubbles right over their heads!
+    // 2. Customer 3D speech bubbles right over their heads with expressive mood faces!
     for (const team of Object.values(state.teams || {})) {
       for (const cust of team.customers || []) {
         const p = sceneManager.project(cust.x, 1.55, cust.y);
         if (!p) continue;
         const ratio = Math.max(0, Math.min(1, cust.patience / Math.max(1, cust.maxPatience)));
         const col = ratio > 0.55 ? '#27ae60' : ratio > 0.28 ? '#f39c12' : '#e6493a';
+        const mood = this._customerMood(ratio);
         parts.push(`
           <div class="cust-bubble ${ratio < 0.28 ? 'urgent' : ''}" style="left:${p.x}px;top:${p.y}px">
             <div class="cb-icons">
+              <span class="cb-mood">${mood}</span>
               ${cust.items.map((it) => `<span class="cb-icon ${it.served ? 'done' : ''}">${getFoodIconSvg(it.itemId)}</span>`).join('')}
             </div>
             <div class="cb-bar"><div style="width:${Math.round(ratio * 100)}%;background:${col}"></div></div>
@@ -457,15 +509,20 @@ export class HudUI {
       }
     }
 
-    // 3. Chef nameplates + callouts
+    // 3. Chef nameplates + live #1 Top Chef Crown + $ cash earned + callouts
+    const topChefId = state.topChefId || null;
     for (const c of state.chefs || []) {
       const p = sceneManager.project(c.x, 1.52, c.y);
       if (!p) continue;
       const isMe = c.id === myPlayerId;
+      const isTop = topChefId && topChefId === c.id;
+      const cash = c.stats?.cashEarned || 0;
       parts.push(`
-        <div class="chef-tag ${isMe ? 'me' : ''}" style="left:${p.x}px;top:${p.y}px">
+        <div class="chef-tag ${isMe ? 'me' : ''} ${isTop ? 'top-chef' : ''}" style="left:${p.x}px;top:${p.y}px">
           ${c.callout ? `<div class="chef-callout">${esc(c.callout.emoji)} ${esc(c.callout.text)}</div>` : ''}
-          <span class="chef-name-pill" style="border-color:${c.apronColor}">${isMe ? '★ ' : ''}${esc(c.name)}</span>
+          <span class="chef-name-pill" style="border-color:${isTop ? '#ffd147' : c.apronColor}">
+            ${isTop ? '👑 ' : isMe ? '★ ' : ''}${esc(c.name)}${cash > 0 ? `<em class="chef-cash">$${cash}</em>` : ''}
+          </span>
         </div>
       `);
     }
@@ -474,9 +531,9 @@ export class HudUI {
     const me = state.chefs?.find((c) => c.id === myPlayerId);
     if (me?.queue?.length) {
       me.queue.forEach((q, idx) => {
-        const p = sceneManager.project(q.x + 0.5, 1.25, q.y + 0.5);
+        const p = sceneManager.project(q.x + 0.5, q.walkOnly ? 0.25 : 1.25, q.y + 0.5);
         if (p) {
-          parts.push(`<div class="queue-num" style="left:${p.x}px;top:${p.y}px">${idx + 1}</div>`);
+          parts.push(`<div class="queue-num ${q.walkOnly ? 'walk' : ''}" style="left:${p.x}px;top:${p.y}px">${q.walkOnly ? '👣' : idx + 1}</div>`);
         }
       });
     }

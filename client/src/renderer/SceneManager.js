@@ -187,6 +187,18 @@ export class SceneManager {
       }
     });
 
+    const getFloorHit = (clientX, clientY) => {
+      if (!this.floorMesh) return null;
+      const rect = this.canvas.getBoundingClientRect();
+      this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const hits = this.raycaster.intersectObject(this.floorMesh, false);
+      if (hits.length === 0) return null;
+      const pt = hits[0].point;
+      return { type: 'floor', x: Math.floor(pt.x), y: Math.floor(pt.z) };
+    };
+
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.isPreviewMode) return;
       if (e.button === 2) {
@@ -197,6 +209,9 @@ export class SceneManager {
       const hit = getPointerHit(e.clientX, e.clientY);
       if (hit) {
         this.cb.onClickTarget?.(hit, e.shiftKey);
+      } else {
+        const floorHit = getFloorHit(e.clientX, e.clientY);
+        if (floorHit) this.cb.onClickTarget?.(floorHit, false);
       }
     });
 
@@ -287,6 +302,7 @@ export class SceneManager {
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(width / 2, 0, height / 2);
     floor.receiveShadow = true;
+    this.floorMesh = floor;
     this.worldGroup.add(floor);
 
     // Outer wooden dining room / customer boardwalk (front of serving counter: z = -2.4..0)
@@ -571,14 +587,19 @@ export class SceneManager {
       this.queueLineGroup.add(line);
     }
 
-    // Small glowing ring on each queued station
+    // Small glowing ring on each queued station or walked floor tile
     for (const q of me.queue) {
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.36, 0.45, 20),
-        new THREE.MeshBasicMaterial({ color: '#34c759', side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+        new THREE.MeshBasicMaterial({
+          color: q.walkOnly ? '#ffd147' : '#34c759',
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.88,
+        })
       );
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(q.x + 0.5, 0.95, q.y + 0.5);
+      ring.position.set(q.x + 0.5, q.walkOnly ? 0.06 : 0.95, q.y + 0.5);
       this.queueLineGroup.add(ring);
     }
   }
@@ -589,6 +610,12 @@ export class SceneManager {
       const z = ev.y ?? 3.5;
       if (ev.type === 'order_completed') {
         this.particles.burst({ x, y: 1.3, z, count: 16, color: [0xffd147, 0x34c759, 0xff7043, 0x42a5f5], speed: 2.8, rise: 2.6, life: 0.95, confetti: true });
+      } else if (ev.type === 'double_serve') {
+        this.particles.burst({ x, y: 1.5, z, count: 22, color: [0xffd147, 0xfff176, 0x34c759], speed: 3.4, rise: 3.0, life: 1.1, confetti: true });
+      } else if (ev.type === 'showtime_fever') {
+        const cx = ev.team === 'blue' ? 17.5 : 5.5;
+        this.particles.burst({ x: cx, y: 2.2, z: 3.2, count: 36, color: [0xffd147, 0xff9f1c, 0xfff59d, 0xff5252], speed: 4.2, rise: 3.2, life: 1.5, confetti: true });
+        this.triggerShake(0.24);
       } else if (ev.type === 'dish_served') {
         this.particles.burst({ x, y: 1.2, z, count: 8, color: 0xffd147, speed: 1.8, rise: 1.8, life: 0.65 });
       } else if (ev.type === 'item_combined') {

@@ -49,26 +49,64 @@ export class ResultsUI {
         <div class="res-kicker">SHOWDOWN COMPLETE • ${esc(levelLabel.toUpperCase())}</div>
         <h2 class="res-title ${state.winner}">${headline}</h2>
         <div class="vs-score-compare">
-          <div class="vs-box red"><span>🌶️ Team Chili</span><strong>${r.score.toLocaleString()}</strong><small>${r.ordersCompleted} orders • ${r.maxStreak}x best</small></div>
+          <div class="vs-box red"><span>🌶️ Team Chili</span><strong>$${r.score.toLocaleString()}</strong><small>${r.ordersCompleted} orders • ${r.maxStreak}x best</small></div>
           <div class="vs-divider">VS</div>
-          <div class="vs-box blue"><span>🫐 Team Berry</span><strong>${b.score.toLocaleString()}</strong><small>${b.ordersCompleted} orders • ${b.maxStreak}x best</small></div>
+          <div class="vs-box blue"><span>🫐 Team Berry</span><strong>$${b.score.toLocaleString()}</strong><small>${b.ordersCompleted} orders • ${b.maxStreak}x best</small></div>
         </div>
       `;
     } else {
       const stars = state.starsEarned || 0;
+      const reasonBadge = state.finishReason === 'hearts_depleted'
+        ? '💔 3 STRIKES — KITCHEN CLOSED'
+        : state.mode === 'endless'
+          ? `REACHED WAVE ${state.wave}`
+          : 'SHOWDOWN SHIFT COMPLETE';
       heroHtml = `
-        <div class="res-kicker">${state.mode === 'endless' ? `REACHED WAVE ${state.wave}` : 'SHIFT COMPLETE'} • ${esc(levelLabel.toUpperCase())}</div>
+        <div class="res-kicker">${reasonBadge} • ${esc(levelLabel.toUpperCase())}</div>
         <div class="stars-row">
           ${[1, 2, 3].map((n) => `<span class="res-star ${n <= stars ? 'lit' : ''}">★</span>`).join('')}
         </div>
-        <h2 class="res-score-big">${(coop?.score || 0).toLocaleString()} <span>PTS</span></h2>
+        <h2 class="res-score-big">$${(coop?.score || 0).toLocaleString()} <span>CASH EARNED</span></h2>
       `;
       statsHtml = `
         <div class="res-stats-grid">
           <div class="res-stat"><span>Orders Done</span><strong>${coop?.ordersCompleted || 0}</strong></div>
           <div class="res-stat"><span>Dishes Served</span><strong>${coop?.dishesServed || 0}</strong></div>
           <div class="res-stat"><span>Best Streak</span><strong>${coop?.maxStreak || 0}x 🔥</strong></div>
-          <div class="res-stat"><span>Missed / Burnt</span><strong>${(coop?.customersLost || 0) + (coop?.burntCount || 0)}</strong></div>
+          <div class="res-stat"><span>Walkouts / Burnt</span><strong>${(coop?.customersLost || 0) + (coop?.burntCount || 0)}</strong></div>
+        </div>
+      `;
+    }
+
+    // Discord Chef Showdown Signature 3-Step Winner Podium ("Who's the Best Chef?")
+    const podium = (state.podium || []).slice(0, 3);
+    let podiumHtml = '';
+    if (podium.length > 0) {
+      // Arrange classic podium order: #2 left, #1 center, #3 right (when 2+ chefs)
+      const ordered = podium.length === 3
+        ? [podium[1], podium[0], podium[2]]
+        : podium.length === 2
+          ? [podium[1], podium[0]]
+          : [podium[0]];
+      podiumHtml = `
+        <div class="podium-section">
+          <div class="awards-heading">👑 Top Chef Podium</div>
+          <div class="podium-stage">
+            ${ordered.map((entry) => {
+              const medal = entry.rank === 1 ? '👑 #1' : entry.rank === 2 ? '🥈 #2' : '🥉 #3';
+              return `
+                <div class="podium-col rank-${entry.rank}">
+                  <div class="podium-chef-card" style="border-color:${entry.apronColor || '#ffd147'}">
+                    <div class="podium-medal">${medal}</div>
+                    <div class="podium-name">${esc(entry.name)}</div>
+                    <div class="podium-cash">$${(entry.cashEarned || 0).toLocaleString()}</div>
+                    <div class="podium-sub">${entry.dishesServed || 0} dishes${entry.doubleServes ? ` • ⚡${entry.doubleServes}` : ''}</div>
+                  </div>
+                  <div class="podium-block rank-${entry.rank}">${entry.rank}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
         </div>
       `;
     }
@@ -94,6 +132,7 @@ export class ResultsUI {
       <div class="results-backdrop">
         <div class="results-card">
           ${heroHtml}
+          ${podiumHtml}
           ${statsHtml}
           ${awardsHtml}
           <div class="res-actions">

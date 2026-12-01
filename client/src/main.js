@@ -36,8 +36,8 @@ const appState = {
   localSettings: {
     levelId: LEVELS[0].id,
     restaurantId: LEVELS[0].restaurantId,
-    mode: 'coop_rush',
-    duration: 150,
+    mode: 'showdown_classic',
+    duration: 180,
     aiHelper: false,
     enablePowerups: true,
   },
@@ -80,7 +80,7 @@ function describeHoverTarget(hit) {
   else if (station.type === 'trash') label = '🗑️ Trash Item';
   else if (station.type === 'extinguisher_stand') label = '🧯 Fire Extinguisher';
   else if (station.type === 'chopping_board') {
-    label = station.item ? `🔪 ${ITEMS[station.item]?.short}` : '🔪 Chopping Board';
+    label = station.item ? `🔪 ${ITEMS[station.item]?.short} (2x Boost!)` : '🔪 Auto-Prep Board';
   } else if (DRINK_STATIONS[station.type]) {
     label = station.state === 'done'
       ? `Grab ${ITEMS[station.item]?.short}`
@@ -94,6 +94,11 @@ function describeHoverTarget(hit) {
       rice_cooker: 'Rice Cooker',
       waffle_iron: 'Waffle Iron',
       pizza_oven: 'Brick Oven',
+      soup_pot: 'Soup Pot',
+      pastry_oven: 'Pastry Oven',
+      smoker_grill: 'Hickory Smoker',
+      bamboo_steamer: 'Bamboo Steamer',
+      gelato_churner: 'Gelato Churner',
     };
     if (station.state === 'done') label = `✓ Grab ${ITEMS[station.item]?.short}`;
     else if (station.state === 'burnt') label = '💀 Clear Burnt Food';
@@ -117,6 +122,8 @@ const sceneManager = new SceneManager(document.getElementById('game-canvas'), {
       net.send({ type: 'queue_station', stationId: hit.id, replace: shiftKey });
     } else if (hit.type === 'customer') {
       net.send({ type: 'queue_customer', customerId: hit.id, replace: shiftKey });
+    } else if (hit.type === 'floor') {
+      net.send({ type: 'walk_tile', x: hit.x, y: hit.y });
     }
   },
   onRightClick: () => {
@@ -201,7 +208,8 @@ const net = new NetworkClient({
       playEventSounds(state.events);
     }
 
-    audio.setRushHour(Boolean(state.rushHourActive));
+    const anyFever = Object.values(state.teams || {}).some((t) => t.feverActive);
+    audio.setRushHour(Boolean(state.rushHourActive || anyFever));
 
     if (state.phase === 'finished' && appState.lastPhase !== 'finished') {
       appState.screen = 'results';
@@ -237,7 +245,12 @@ function playEventSounds(events) {
     else if (ev.type === 'chop_start' || ev.type === 'chop_done') audio.playChop();
     else if (ev.type === 'cook_start' || ev.type === 'brew_start') audio.playSizzle();
     else if (ev.type === 'cook_done') audio.playCookDone();
-    else if (ev.type === 'dish_served' || ev.type === 'order_completed') audio.playServe(ev.streak || 1);
+    else if (ev.type === 'dish_served') audio.playServe(1);
+    else if (ev.type === 'order_completed') {
+      audio.playServe(ev.streak || 1);
+      audio.playCashRegister?.();
+    } else if (ev.type === 'double_serve') audio.playCashRegister?.();
+    else if (ev.type === 'showtime_fever') audio.playShowtimeFever?.();
     else if (ev.type === 'food_burnt') audio.playBurnt();
     else if (ev.type === 'kitchen_fire') audio.playFireAlarm();
     else if (ev.type === 'fire_extinguished') audio.playExtinguish();
@@ -481,6 +494,11 @@ function updateLobbyPreview() {
     waffle_bistro: ['berry_waffle', 'caramel_latte'],
     taco_cantina: ['supreme_taco', 'guac_chips'],
     pizzeria: ['pepperoni_pizza', 'italian_soda'],
+    ramen_house: ['tonkotsu_deluxe', 'crispy_gyoza'],
+    donut_bakery: ['party_sprinkle_donut', 'boba_tea'],
+    bbq_smokehouse: ['pitmaster_platter', 'sweet_lemonade'],
+    dim_sum: ['imperial_dim_sum', 'pork_bao'],
+    gelato_parlor: ['grand_banana_split', 'berry_milkshake'],
   }[restId] || ['cheeseburger', 'crispy_fries'];
 
   const sp0 = spawns[0] || { x: 2, y: 2 };
