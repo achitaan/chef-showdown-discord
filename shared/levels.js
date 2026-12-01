@@ -306,6 +306,32 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv11_patisserie_maze',
+    number: 11,
+    worldIndex: 3,
+    restaurantId: 'waffle_bistro',
+    name: 'Patisserie Maze',
+    mapTag: 'S-Curve Bars',
+    description: 'Staggered S-curve patisserie counters around a marble pillar as Choco-Banana joins.',
+    menuItems: ['maple_waffle', 'berry_waffle', 'choco_banana_waffle', 'fruit_cup', 'caramel_latte'],
+    starThresholds: [540, 960, 1400],
+    spawnPace: 0.95,
+    vipChance: 0.18,
+    rushHourAt: 45,
+    floorTint: { floorA: '#f6eff5', floorB: '#e5d8e8' },
+    layout: {
+      interiorStations: [
+        { x: 2, y: 2, type: 'counter' },
+        { x: 3, y: 2, type: 'chopping_board' },
+        { x: 4, y: 2, type: 'counter' },
+        { x: 5, y: 3, type: 'pillar', style: 'marble' },
+        { x: 6, y: 4, type: 'counter' },
+        { x: 7, y: 4, type: 'chopping_board' },
+        { x: 8, y: 4, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
