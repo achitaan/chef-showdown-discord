@@ -12,12 +12,21 @@ export const CHEF_DASH_COOLDOWN = 1.15;
 export const CHEF_INTERACT_RANGE = 1.55;
 
 export const GAME_MODES = {
+  showdown_classic: {
+    id: 'showdown_classic',
+    name: 'Chef Showdown',
+    badge: 'DISCORD CLASSIC',
+    description: 'Authentic Discord Chef Showdown! Rack up maximum Cash ($) & Tips before 3 angry customers walk out — chain 5x combos for Showtime Fever!',
+    defaultDuration: 180,
+    rushHourThreshold: 45,
+    maxHearts: 3,
+  },
   coop_rush: {
     id: 'coop_rush',
-    name: 'Co-op Rush',
-    badge: 'CLASSIC',
-    description: 'Beat the clock solo or with friends! Chain combos, survive Rush Hour, and chase the #1 Server Leaderboard score.',
-    defaultDuration: 150, // 2m 30s intense shift
+    name: 'Timed Blitz',
+    badge: 'SPEED RUN',
+    description: 'Beat the clock solo or with friends! Chain Showtime Fever combos, survive Rush Hour 2x Tips, and chase 3★ scores.',
+    defaultDuration: 150,
     rushHourThreshold: 40,
     maxHearts: null,
   },
@@ -25,7 +34,7 @@ export const GAME_MODES = {
     id: 'endless',
     name: 'Endless Shift',
     badge: 'UPGRADES',
-    description: 'Survive escalating kitchen waves with 3 Hearts! Spend earned coins between waves to upgrade your kitchen.',
+    description: 'Survive escalating kitchen waves with 3 Hearts! Spend earned Cash between waves to upgrade appliances and speed.',
     waveDuration: 55,
     maxHearts: 3,
   },
@@ -33,7 +42,7 @@ export const GAME_MODES = {
     id: 'versus',
     name: 'Showdown PvP',
     badge: 'TEAM BATTLE',
-    description: 'Two kitchens go head-to-head! Identical orders, live tug-of-war score bar, and earnable Showdown boosts.',
+    description: 'Two kitchens go head-to-head! Identical orders, live Tug-of-War Cash bar, and earnable Showdown sabotage boosts.',
     defaultDuration: 120,
     rushHourThreshold: 30,
     maxHearts: null,
@@ -203,4 +212,9 @@ export const STAR_THRESHOLDS = {
   waffle_bistro:  [580, 1150, 1850],
   taco_cantina:   [580, 1150, 1850],
   pizzeria:       [620, 1250, 1950],
+  ramen_house:    [600, 1200, 1900],
+  donut_bakery:   [560, 1120, 1800],
+  bbq_smokehouse: [620, 1240, 1950],
+  dim_sum:        [620, 1240, 1950],
+  gelato_parlor:  [580, 1150, 1850],
 };
