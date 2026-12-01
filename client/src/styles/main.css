@@ -1404,9 +1404,278 @@ button:disabled {
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 }
 
+/* ==================== DISCORD CHEF SHOWDOWN & 120-LEVEL ADDITIONS ==================== */
+.mode-tabs {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.mode-card {
+  padding: 7px 8px;
+}
+.mode-card strong {
+  font-size: 0.84rem;
+}
+
+.tier-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tier-pills {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.tier-pill {
+  background: #fff;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tier-pill small {
+  font-size: 0.62rem;
+  opacity: 0.72;
+  font-weight: 800;
+}
+.tier-pill.active {
+  background: var(--t-accent, var(--ink));
+  border-color: var(--t-accent, var(--ink));
+  color: #fff;
+}
+.lv-search-input {
+  width: 158px;
+  background: #fff;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--ink);
+  outline: none;
+  user-select: text;
+}
+.lv-search-input:focus {
+  border-color: var(--tomato);
+}
+
+.lv-tier-chip {
+  font-size: 0.58rem;
+  font-weight: 900;
+  color: #fff;
+  padding: 1px 5px;
+  border-radius: 5px;
+  letter-spacing: 0.04em;
+}
+.lv-mod-chip {
+  font-style: normal;
+  font-size: 0.64rem;
+  font-weight: 900;
+  margin-left: 4px;
+}
+.lv-empty-msg {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 28px 12px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.brief-mod-pill {
+  color: #fff;
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+}
+
+/* HUD: Showtime Fever, Modifiers, Moods, Strikes, Auto-Prep, Top Chef Crown */
+.hud-meta-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.hud-mod-pill {
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 999px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
+}
+.fever-banner-pill {
+  background: linear-gradient(90deg, #ff9f1c, #ffd147, #ff6b35);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  box-shadow: 0 4px 16px rgba(255, 190, 11, 0.55);
+  animation: pulseGlow 0.55s infinite alternate;
+}
+.clock-pill.fever-glow {
+  border: 2px solid #ffd147;
+  box-shadow: 0 0 18px rgba(255, 209, 71, 0.65), 0 4px 0 rgba(0, 0, 0, 0.28);
+}
+.score-pill.fever {
+  border-color: #ffd147;
+  background: #fffbeb;
+  box-shadow: 0 0 16px rgba(255, 209, 71, 0.5), 0 4px 0 rgba(212, 140, 0, 0.3);
+}
+.strikes-lbl {
+  font-size: 0.64rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  margin-left: 3px;
+}
+.ticket-mood {
+  font-size: 0.86rem;
+  vertical-align: middle;
+}
+.cb-mood {
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  margin-right: 1px;
+}
+.wp-tag {
+  font-family: var(--font-display);
+  font-size: 0.56rem;
+  font-weight: 900;
+  text-align: center;
+  letter-spacing: 0.03em;
+  margin-bottom: 2px;
+  white-space: nowrap;
+}
+.wp-tag.boost { color: #ffd147; }
+.wp-tag.auto { color: #a5f3fc; }
+.chef-cash {
+  font-style: normal;
+  margin-left: 5px;
+  background: #27ae60;
+  color: #fff;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 900;
+}
+.chef-tag.top-chef .chef-name-pill {
+  background: linear-gradient(90deg, #2d2318, #4a3514);
+  box-shadow: 0 0 10px rgba(255, 209, 71, 0.55);
+}
+.queue-num.walk {
+  background: var(--cheddar);
+  color: var(--ink);
+  font-size: 0.72rem;
+}
+.cd-mod-badge {
+  display: inline-block;
+  margin: 6px 0 4px;
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 900;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+/* 3-Step Discord Chef Showdown Top Chef Podium */
+.podium-section {
+  text-align: center;
+}
+.podium-stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.podium-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  max-width: 165px;
+}
+.podium-chef-card {
+  width: 100%;
+  background: #fff;
+  border: 2.5px solid var(--cheddar);
+  border-radius: 14px;
+  padding: 8px 8px 6px;
+  margin-bottom: 5px;
+  box-shadow: 0 4px 10px rgba(36, 28, 25, 0.12);
+}
+.podium-col.rank-1 .podium-chef-card {
+  background: linear-gradient(180deg, #fffdf0, #fff4cc);
+  box-shadow: 0 6px 16px rgba(212, 140, 0, 0.25);
+}
+.podium-medal {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: var(--ink-soft);
+}
+.podium-name {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.podium-cash {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: var(--basil-dark);
+}
+.podium-sub {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.podium-block {
+  width: 100%;
+  border-radius: 10px 10px 4px 4px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 1.2rem;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.podium-block.rank-1 {
+  height: 44px;
+  background: linear-gradient(180deg, #ffd147, #d48c00);
+}
+.podium-block.rank-2 {
+  height: 30px;
+  background: linear-gradient(180deg, #adb5bd, #6c757d);
+}
+.podium-block.rank-3 {
+  height: 22px;
+  background: linear-gradient(180deg, #d68c54, #9c5a2c);
+}
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 860px) {
   .lobby-grid { grid-template-columns: 1fr; }
+  .mode-tabs { grid-template-columns: repeat(2, 1fr); }
   .restaurant-grid, .level-grid, .recipe-cards, .upgrade-grid, .awards-grid { grid-template-columns: 1fr; }
   .res-stats-grid { grid-template-columns: repeat(2, 1fr); }
   .callout-lbl { display: none; }
