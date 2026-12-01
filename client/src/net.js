@@ -1,3 +1,4 @@
+import { apiBasePath } from './discord.js';
 import { TICK_RATE, TICK_DT } from '@shared/constants.js';
 import { ChefShowdownSim } from '@shared/simulation.js';
 
@@ -15,7 +16,7 @@ export class NetworkClient {
     this.localTimer = null;
     this.localRecorded = false;
     this.reconnectTimer = null;
-    this.pendingQueue = [];
+    this.joinRequest = null;
   }
 
   connect() {
@@ -23,7 +24,7 @@ export class NetworkClient {
       return;
     }
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${window.location.host}/ws`;
+    const wsUrl = `${proto}//${window.location.host}${apiBasePath()}/ws`;
 
     try {
       this.ws = new WebSocket(wsUrl);
@@ -36,10 +37,7 @@ export class NetworkClient {
     this.ws.onopen = () => {
       this.connected = true;
       this.cb.onConnectionChange?.(true);
-      while (this.pendingQueue.length > 0) {
-        const msg = this.pendingQueue.shift();
-        this.ws.send(JSON.stringify(msg));
-      }
+      if (this.joinRequest) this.send(this.joinRequest);
     };
 
     this.ws.onmessage = (evt) => {
@@ -58,6 +56,9 @@ export class NetworkClient {
         this.stopLocalSim();
         this.playerId = msg.playerId;
         this.roomCode = msg.roomCode;
+        if (this.joinRequest?.type === 'create_room') {
+          this.joinRequest = { ...this.joinRequest, type: 'join_room', roomCode: msg.roomCode };
+        }
         this.cb.onJoinedRoom?.(msg);
       } else if (msg.type === 'left_room') {
         this.roomCode = null;
@@ -78,6 +79,10 @@ export class NetworkClient {
 
     this.ws.onclose = () => {
       this.connected = false;
+      if (this.roomCode) {
+        this.roomCode = null;
+        this.cb.onLeftRoom?.();
+      }
       this.cb.onConnectionChange?.(false);
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = setTimeout(() => this.connect(), 2500);
@@ -95,30 +100,28 @@ export class NetworkClient {
     }
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(payload));
-    } else {
-      this.pendingQueue.push(payload);
-      if (this.pendingQueue.length > 12) this.pendingQueue.shift();
     }
   }
 
   createRoom(profile) {
     this.stopLocalSim();
     this.mode = 'remote';
-    this.send({ type: 'create_room', ...profile });
+    this.joinRequest = { type: 'create_room', ...profile };
+    this.send(this.joinRequest);
   }
 
   joinRoom(roomCode, profile) {
     this.stopLocalSim();
     this.mode = 'remote';
-    this.send({ type: 'join_room', roomCode, ...profile });
+    this.joinRequest = { type: 'join_room', roomCode, ...profile };
+    this.send(this.joinRequest);
   }
 
   joinDiscordRoom(discordCtx) {
     this.stopLocalSim();
     this.mode = 'remote';
-    this.send({
+    this.joinRequest = {
       type: 'join_discord',
-      playerId: discordCtx.user.id,
       name: discordCtx.user.name,
       avatarUrl: discordCtx.user.avatarUrl,
       species: discordCtx.species,
@@ -126,10 +129,12 @@ export class NetworkClient {
       instanceId: discordCtx.instanceId,
       guildId: discordCtx.guildId,
       guildName: discordCtx.guildName,
-    });
+    };
+    this.send(this.joinRequest);
   }
 
   leaveRoom() {
+    this.joinRequest = null;
     this.stopLocalSim();
     if (this.roomCode) {
       this.mode = 'remote';
@@ -140,6 +145,7 @@ export class NetworkClient {
 
   // Instant 0ms Local Solo (or Solo + AI Helper / Solo vs AI Rival PvP)
   startLocalGame(settings, profile) {
+    this.joinRequest = null;
     this.stopLocalSim();
     this.mode = 'local';
     this.localRecorded = false;
@@ -242,7 +248,7 @@ export class NetworkClient {
     const t = snap.isVersus ? snap.teams.red : snap.teams.coop;
     if (!t || t.score <= 0) return;
     try {
-      await fetch('/api/leaderboard', {
+      await fetch(`${apiBasePath()}/api/leaderboard`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -272,7 +278,7 @@ export class NetworkClient {
     if (params.guildId) qs.set('guildId', params.guildId);
     if (params.solo) qs.set('solo', 'true');
     try {
-      const res = await fetch(`/api/leaderboard?${qs.toString()}`);
+      const res = await fetch(`${apiBasePath()}/api/leaderboard?${qs.toString()}`);
       if (res.ok) return await res.json();
     } catch {
       // fallback

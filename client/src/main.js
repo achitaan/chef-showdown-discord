@@ -149,6 +149,8 @@ const net = new NetworkClient({
   },
   onLeftRoom: () => {
     appState.lobby = null;
+    appState.lastPhase = null;
+    appState.gameState = null;
     appState.screen = 'lobby';
     hudUI.hide();
     resultsUI.hide();
@@ -159,6 +161,9 @@ const net = new NetworkClient({
   },
   onLobbyState: (lobby) => {
     appState.lobby = lobby;
+    if (appState.screen === 'results' && lobby.status === 'playing') {
+      resultsUI.show(appState.gameState, lobby.hostId === net.playerId);
+    }
     if (lobby.status === 'lobby' && appState.screen !== 'lobby') {
       appState.screen = 'lobby';
       hudUI.hide();
@@ -223,6 +228,7 @@ const net = new NetworkClient({
         );
       }
       const isHost = !appState.lobby || appState.lobby.hostId === (net.playerId || appState.myPlayerId);
+      lobbyUI.hide();
       resultsUI.show(state, isHost);
     }
     appState.lastPhase = state.phase;
@@ -285,9 +291,21 @@ const lobbyUI = new LobbyUI(
         updateLobbyPreview();
       }
     },
+    onJoinActivity: () => net.joinDiscordRoom(appState.discord),
+    onInviteActivity: async () => {
+      const sdk = appState.discord?.sdk;
+      if (sdk?.guildId) {
+        try {
+          await sdk.commands.openInviteDialog();
+          return;
+        } catch {
+          // The native invite dialog requires Create Invite permission.
+        }
+      }
+      showToast('Ask your friend to open this call and select Join Activity.');
+    },
     onCreateRoom: () => {
       net.createRoom({
-        playerId: appState.discord?.user?.id,
         name: appState.localProfile.name,
         avatarUrl: appState.localProfile.avatarUrl,
         species: appState.localProfile.species,
@@ -298,7 +316,6 @@ const lobbyUI = new LobbyUI(
     },
     onJoinRoom: (code) => {
       net.joinRoom(code, {
-        playerId: appState.discord?.user?.id,
         name: appState.localProfile.name,
         avatarUrl: appState.localProfile.avatarUrl,
         species: appState.localProfile.species,
@@ -330,6 +347,7 @@ const lobbyUI = new LobbyUI(
       net.send({ type: 'update_profile', profile: { role: me.role === 'spectator' ? 'chef' : 'spectator' } });
     },
     onStartGame: () => {
+      if (appState.discord?.isDiscord && !appState.lobby) return;
       audio.unlock();
       if (appState.lobby) {
         net.send({ type: 'start_game' });
@@ -455,6 +473,8 @@ const resultsUI = new ResultsUI(document.getElementById('results-root'), {
     hudUI.hide();
     if (appState.lobby && appState.lobby.hostId === (net.playerId || appState.myPlayerId)) {
       net.send({ type: 'return_lobby' });
+    } else if (appState.lobby) {
+      net.leaveRoom();
     } else {
       net.stopLocalSim();
       appState.screen = 'lobby';
@@ -644,7 +664,6 @@ async function boot() {
     const inviteCode = getInviteRoomFromUrl();
     if (inviteCode) {
       net.joinRoom(inviteCode, {
-        playerId: discordCtx.user.id,
         name: appState.localProfile.name,
         avatarUrl: appState.localProfile.avatarUrl,
         species: appState.localProfile.species,

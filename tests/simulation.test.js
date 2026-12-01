@@ -316,3 +316,18 @@ test('Instant Auto-Combine on pickup, Auto-Prep chopping while walking away, Dou
   assert.equal(finalSnap.podium[0].id, 'p1');
   assert.ok(finalSnap.podium[0].cashEarned > 0);
 });
+
+
+test('A chef can serve two single-dish tickets at the same counter stop', () => {
+  const sim = new ChefShowdownSim({ players: [{ id: 'chef' }] });
+  const chef = sim.chefs.get('chef');
+  const counter = [...sim.stations.values()].find((s) => s.type === 'serve_window');
+  sim.teams.coop.customers = ['soda', 'classic_burger'].map((itemId, i) => ({
+    id: i + 1, slotIndex: i, patience: 30, maxPatience: 40,
+    items: [{ itemId, served: false }],
+  }));
+  chef.hands = ['soda', 'classic_burger'];
+  sim._tryServeAtWindow(chef, counter);
+  assert.equal(sim.teams.coop.ordersCompleted, 2);
+  assert.equal(chef.stats.doubleServes, 1);
+});

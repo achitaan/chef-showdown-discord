@@ -182,6 +182,7 @@ export class LobbyUI {
             <!-- MULTIPLAYER / DISCORD SQUAD -->
             <div class="panel-heading">
               <h2>${inRoom ? (lobby.isDiscord ? 'Discord Voice Crew' : `Kitchen Room`) : 'Play With Friends'}</h2>
+              ${inRoom && lobby.isDiscord ? `<button class="btn-chip" data-action="invite-activity">Invite friends</button>` : ''}
               ${inRoom && !lobby.isDiscord ? `
                 <div class="room-code-pill">
                   <span>CODE: <strong>${esc(lobby.roomCode)}</strong></span>
@@ -190,7 +191,11 @@ export class LobbyUI {
               ` : ''}
             </div>
 
-            ${!inRoom ? `
+            ${!inRoom && discord.isDiscord ? `
+              <button class="btn-secondary" data-action="join-activity" ${connected ? '' : 'disabled'}>
+                ${connected ? 'Join this Activity kitchen' : 'Connecting to the kitchen…'}
+              </button>
+            ` : !inRoom ? `
               <div class="room-actions-box">
                 <button class="btn-secondary" data-action="create-room" ${!connected ? 'disabled' : ''}>
                   ➕ Create Friends Room
@@ -355,8 +360,8 @@ export class LobbyUI {
 
             <div class="launch-row">
               ${isHost ? `
-                <button class="btn-primary-launch" data-action="start-game">
-                  🔥 ${inRoom ? `START LV ${activeLevel?.number || 1}: ${esc((activeLevel?.name || 'SHOWDOWN').toUpperCase())}!` : `PLAY LV ${activeLevel?.number || 1}: ${esc((activeLevel?.name || 'SHIFT').toUpperCase())}!`}
+                <button class="btn-primary-launch" data-action="start-game" ${discord.isDiscord && !inRoom ? 'disabled' : ''}>
+                  🔥 ${discord.isDiscord && !inRoom ? 'Waiting for kitchen' : inRoom ? `START LV ${activeLevel?.number || 1}: ${esc((activeLevel?.name || 'SHOWDOWN').toUpperCase())}!` : `PLAY LV ${activeLevel?.number || 1}: ${esc((activeLevel?.name || 'SHIFT').toUpperCase())}!`}
                 </button>
               ` : `
                 <div class="waiting-banner">⏳ Waiting for <strong>${esc(lobby.members.find((m) => m.id === lobby.hostId)?.name || 'Host')}</strong> to open LV ${activeLevel?.number || 1}…</div>
@@ -470,6 +475,8 @@ export class LobbyUI {
         if (act === 'create-room') this.h.onCreateRoom?.();
         else if (act === 'join-room' && this.joinCodeDraft.trim()) this.h.onJoinRoom?.(this.joinCodeDraft.trim());
         else if (act === 'leave-room') this.h.onLeaveRoom?.();
+        else if (act === 'invite-activity') this.h.onInviteActivity?.();
+        else if (act === 'join-activity') this.h.onJoinActivity?.();
         else if (act === 'copy-invite') this.h.onCopyInvite?.();
         else if (act === 'switch-team') this.h.onSwitchTeam?.();
         else if (act === 'toggle-role') this.h.onToggleRole?.();
@@ -640,7 +647,7 @@ export class LobbyUI {
             <div class="guide-step"><span>1</span><div><strong>Create a Discord App</strong> — Go to <code>discord.com/developers/applications</code>, click <em>New Application</em>, and enable <strong>Activities</strong> in the sidebar.</div></div>
             <div class="guide-step"><span>2</span><div><strong>Add Credentials to <code>.env</code></strong> — Set <code>VITE_DISCORD_CLIENT_ID</code> and <code>DISCORD_CLIENT_SECRET</code>, then run <code>npm run build &amp;&amp; npm start</code> (or deploy the included <code>Dockerfile</code>).</div></div>
             <div class="guide-step"><span>3</span><div><strong>Set URL Mapping</strong> — In Discord Developer Portal → <em>Activities → URL Mappings</em>, map prefix <code>/</code> to your HTTPS host (e.g. Cloudflare Tunnel, Railway, Render, or Fly.io). Our server automatically supports both <code>/api/*</code> + <code>/.proxy/api/*</code> and <code>/ws</code> + <code>/.proxy/ws</code>!</div></div>
-            <div class="guide-step"><span>4</span><div><strong>Jump into Voice Chat &amp; Cook!</strong> — Click the Rocket icon in any Discord Voice Channel, launch your app, and everyone in VC automatically joins your kitchen together with their real Discord names &amp; avatars!</div></div>
+            <div class="guide-step"><span>4</span><div><strong>Jump into Voice Chat &amp; Cook!</strong> — Click the Rocket icon in any Discord Voice Channel, launch your app, and ask friends in the call to select <em>Join Activity</em>. Start once everyone appears in the roster.</div></div>
           </div>
         </div>
       </div>

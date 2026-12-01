@@ -85,11 +85,6 @@ export class Room {
     }
     this.lastActivity = Date.now();
 
-    this.broadcastLobby();
-    // If match already running, send current snapshot right away so spectator/late joiner sees live kitchen!
-    if (this.status === 'playing' && this.sim) {
-      this._send(member.ws, { type: 'game_state', state: this.sim.getSnapshot() });
-    }
     return { member };
   }
 
@@ -103,7 +98,11 @@ export class Room {
       this.hostId = next;
     }
     if (this.members.size === 0) {
+      this.status = 'lobby';
+      this.sim = null;
       this.stopGameLoop();
+    } else if (this.sim && this.sim.phase !== 'finished' && ![...this.sim.chefs.values()].some((c) => !c.isAI)) {
+      this.returnToLobby(this.hostId);
     } else {
       this.broadcastLobby();
     }
@@ -167,6 +166,7 @@ export class Room {
 
   startGame(playerId, overrideLevelId = null) {
     if (playerId !== this.hostId) return;
+    if (this.status === 'playing' && this.sim?.phase !== 'finished') return;
     if (overrideLevelId) {
       const lvl = getLevelById(overrideLevelId);
       if (lvl) {
@@ -215,6 +215,7 @@ export class Room {
 
       if (snap.phase === 'finished' && !this.recordedScore) {
         this.recordedScore = true;
+        this.stopGameLoop();
         this._recordMatchLeaderboard(snap);
       }
     }, Math.round(1000 / TICK_RATE));
@@ -380,12 +381,6 @@ export class Room {
       }
     }
   }
-
-  _send(ws, payload) {
-    if (ws && ws.readyState === 1) {
-      ws.send(JSON.stringify(payload));
-    }
-  }
 }
 
 export class RoomManager {
@@ -402,7 +397,7 @@ export class RoomManager {
   }
 
   getOrCreateDiscordRoom(instanceId, guildId, guildName) {
-    const key = `DC_${String(instanceId).slice(0, 24)}`;
+    const key = `DC_${instanceId}`;
     let room = this.rooms.get(key);
     if (!room) {
       room = this.createRoom({

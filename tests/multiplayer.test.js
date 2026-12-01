@@ -23,7 +23,7 @@ function waitMessage(ws, predicate, timeoutMs = 4000) {
 
 test('Multiplayer WebSocket room creation, joining, live game sync, cheer emotes, Discord route, and leaderboard API', async () => {
   const tmpLb = path.join(os.tmpdir(), `chef_lb_${Date.now()}.json`);
-  const { server } = createServer({ leaderboardFile: tmpLb });
+  const { server, wss } = createServer({ leaderboardFile: tmpLb });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
@@ -105,7 +105,59 @@ test('Multiplayer WebSocket room creation, joining, live game sync, cheer emotes
     ws1.close();
     ws2.close();
   } finally {
+    for (const ws of wss.clients) ws.terminate();
     await new Promise((resolve) => server.close(resolve));
     if (fs.existsSync(tmpLb)) fs.unlinkSync(tmpLb);
+  }
+});
+
+test('Friends in one Activity share rounds and can reopen an empty kitchen', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chef-activity-'));
+  const { server, roomManager, wss } = createServer({ leaderboardFile: path.join(tmpDir, 'scores.json') });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = `ws://127.0.0.1:${server.address().port}/.proxy/ws`;
+  const connect = async (instanceId, name) => {
+    const socket = new WebSocket(url);
+    await waitMessage(socket, (m) => m.type === 'welcome');
+    socket.send(JSON.stringify({ type: 'join_discord', instanceId, name }));
+    const joined = await waitMessage(socket, (m) => m.type === 'joined_room');
+    return { socket, ...joined };
+  };
+  const instance = 'same-channel-separate-activities';
+  try {
+    const host = await connect(instance, 'Alice');
+    const friend = await connect(instance, 'Bob');
+    const other = await connect(instance + '-2', 'Charlie');
+    assert.equal(host.roomCode, friend.roomCode);
+    assert.notEqual(host.roomCode, other.roomCode);
+    assert.equal(friend.lobby.hostId, host.playerId);
+    host.socket.send(JSON.stringify({ type: 'start_game' }));
+    const start = await waitMessage(friend.socket, (m) => m.type === 'game_state');
+    assert.equal(start.state.chefs.length, 2);
+
+    const spectator = await connect(instance, 'Dana');
+    assert.equal(spectator.lobby.members.at(-1).role, 'spectator');
+
+    // Advance just the clock so the real server loop delivers the final state.
+    const room = roomManager.getRoom(host.roomCode);
+    room.sim.phase = 'playing';
+    room.sim.timeRemaining = 0.01;
+    await waitMessage(friend.socket, (m) => m.type === 'game_state' && m.state.phase === 'finished');
+    host.socket.close();
+    await waitMessage(friend.socket, (m) => m.type === 'lobby_state' && m.lobby.hostId === friend.playerId);
+    friend.socket.send(JSON.stringify({ type: 'start_game' }));
+    await waitMessage(spectator.socket, (m) => m.type === 'game_state' && m.state.phase === 'countdown');
+
+    spectator.socket.send(JSON.stringify({ type: 'leave_room' }));
+    await waitMessage(spectator.socket, (m) => m.type === 'left_room');
+    friend.socket.send(JSON.stringify({ type: 'leave_room' }));
+    await waitMessage(friend.socket, (m) => m.type === 'left_room');
+    const next = await connect(instance, 'Eve');
+    assert.equal(next.lobby.status, 'lobby');
+    assert.equal(next.lobby.members[0].role, 'chef');
+  } finally {
+    for (const ws of wss.clients) ws.terminate();
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

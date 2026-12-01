@@ -138,7 +138,7 @@ export class ResultsUI {
           <div class="res-actions">
             ${isHost && nextLevel ? `<button class="btn-primary-launch ready-done" data-res="next-level">➡️ Next: LV ${nextLevel.number} ${esc(nextLevel.name)}</button>` : ''}
             ${isHost ? `<button class="btn-primary-launch" data-res="play-again">🔥 Replay LV ${state.levelNumber || 1}</button>` : `<div class="waiting-banner">Waiting for host…</div>`}
-            <button class="btn-secondary" data-res="lobby">🏪 Level Map</button>
+            <button class="btn-secondary" data-res="lobby">${isHost ? '🏪 Level Map' : 'Leave kitchen'}</button>
             <button class="btn-accent" data-res="leaderboard">🏆 Leaderboard</button>
           </div>
         </div>

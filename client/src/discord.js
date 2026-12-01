@@ -78,8 +78,8 @@ export function getInviteRoomFromUrl() {
 }
 
 export function apiBasePath() {
-  // Inside Discord's discordsays.com iframe, relative paths route through URL mappings cleanly
-  return '';
+  // Discord routes this prefix through the Activity's URL mappings.
+  return isRunningInDiscord() ? '/.proxy' : '';
 }
 
 export async function initDiscordContext(onParticipantsChanged = null) {
@@ -109,7 +109,7 @@ export async function initDiscordContext(onParticipantsChanged = null) {
   let clientId = import.meta.env.VITE_DISCORD_CLIENT_ID || '';
   if (!clientId) {
     try {
-      const cfg = await fetch('/api/config').then((r) => r.json());
+      const cfg = await fetch(`${apiBasePath()}/api/config`).then((r) => r.json());
       clientId = cfg.discordClientId || '';
     } catch {
       // continue
@@ -149,7 +149,7 @@ export async function initDiscordContext(onParticipantsChanged = null) {
       scope: ['identify', 'guilds'],
     });
 
-    const tokenRes = await fetch('/api/token', {
+    const tokenRes = await fetch(`${apiBasePath()}/api/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code }),

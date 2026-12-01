@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import http from 'http';
+import { randomUUID } from 'node:crypto';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -121,7 +122,7 @@ export function createServer(options = {}) {
   });
 
   wss.on('connection', (ws) => {
-    let playerId = `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const playerId = randomUUID();
     let currentRoom = null;
 
     const send = (payload) => {
@@ -138,68 +139,39 @@ export function createServer(options = {}) {
         return;
       }
 
+      if (!msg || typeof msg !== 'object') return;
+
       if (msg.type === 'ping') {
         send({ type: 'pong', ts: msg.ts });
         return;
       }
 
-      if (msg.type === 'create_room') {
-        if (currentRoom) currentRoom.removeMember(playerId);
-        if (msg.playerId) playerId = String(msg.playerId).slice(0, 48);
-        const room = roomManager.createRoom({
-          guildId: msg.guildId || 'global',
-          guildName: msg.guildName || 'Friends Kitchen',
-        });
-        const res = room.addMember(ws, {
-          id: playerId,
-          name: msg.name,
-          avatarUrl: msg.avatarUrl,
-          species: msg.species,
-          hat: msg.hat,
-        });
-        if (res.error) return send({ type: 'error', message: res.error });
-        currentRoom = room;
-        send({ type: 'joined_room', playerId, roomCode: room.code, lobby: room.getLobbyState() });
-        return;
-      }
-
-      if (msg.type === 'join_room') {
-        const room = roomManager.getRoom(msg.roomCode);
-        if (!room) {
-          return send({ type: 'error', message: `Room "${msg.roomCode}" not found. Check the 4-letter code!` });
+      if (['create_room', 'join_room', 'join_discord'].includes(msg.type)) {
+        let room;
+        if (msg.type === 'join_discord') {
+          if (typeof msg.instanceId !== 'string' || !msg.instanceId || msg.instanceId.length > 128) {
+            return send({ type: 'error', message: 'Invalid Discord instance ID.' });
+          }
+          room = roomManager.getOrCreateDiscordRoom(msg.instanceId, msg.guildId, msg.guildName);
+        } else if (msg.type === 'join_room') {
+          room = roomManager.getRoom(msg.roomCode);
+          if (!room) return send({ type: 'error', message: 'Room not found. Check the room code.' });
+        } else {
+          room = roomManager.createRoom({
+            guildId: msg.guildId || 'global',
+            guildName: msg.guildName || 'Friends Kitchen',
+          });
         }
-        if (currentRoom) currentRoom.removeMember(playerId);
-        if (msg.playerId) playerId = String(msg.playerId).slice(0, 48);
-        const res = room.addMember(ws, {
-          id: playerId,
-          name: msg.name,
-          avatarUrl: msg.avatarUrl,
-          species: msg.species,
-          hat: msg.hat,
-        });
-        if (res.error) return send({ type: 'error', message: res.error });
-        currentRoom = room;
-        send({ type: 'joined_room', playerId, roomCode: room.code, lobby: room.getLobbyState() });
-        return;
-      }
 
-      if (msg.type === 'join_discord') {
-        if (!msg.instanceId) {
-          return send({ type: 'error', message: 'Missing Discord instanceId' });
+        if (room !== currentRoom) {
+          const result = room.addMember(ws, { ...msg, id: playerId });
+          if (result.error) return send({ type: 'error', message: result.error });
+          currentRoom?.removeMember(playerId);
+          currentRoom = room;
         }
-        if (currentRoom) currentRoom.removeMember(playerId);
-        if (msg.playerId) playerId = String(msg.playerId).slice(0, 48);
-        const room = roomManager.getOrCreateDiscordRoom(msg.instanceId, msg.guildId, msg.guildName);
-        const res = room.addMember(ws, {
-          id: playerId,
-          name: msg.name,
-          avatarUrl: msg.avatarUrl,
-          species: msg.species,
-          hat: msg.hat,
-        });
-        if (res.error) return send({ type: 'error', message: res.error });
-        currentRoom = room;
         send({ type: 'joined_room', playerId, roomCode: room.code, lobby: room.getLobbyState() });
+        room.broadcastLobby();
+        if (room.sim) send({ type: 'game_state', state: room.sim.getSnapshot({ consumeEvents: false }) });
         return;
       }
 

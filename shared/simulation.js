@@ -1430,9 +1430,7 @@ export class ChefShowdownSim {
         this._completeCustomerOrder(chef, team, cust);
       }
 
-      // If we served to the targeted customer and have no matching second dish left, stop
-      if (servedToThisCust && !chef.hands[0] && !chef.hands[1]) break;
-      if (servedToThisCust) break;
+      if (!chef.hands[0] && !chef.hands[1]) break;
     }
 
     // Discord Chef Showdown Double-Serve Bonus: delivering 2 dishes in one stop awards +$35!
@@ -1933,7 +1931,7 @@ export class ChefShowdownSim {
   }
 
   // === SERIALIZABLE SNAPSHOT FOR NETWORK SYNC ===
-  getSnapshot() {
+  getSnapshot({ consumeEvents = true } = {}) {
     const stations = [];
     for (const st of this.stations.values()) {
       stations.push({
@@ -2028,7 +2026,7 @@ export class ChefShowdownSim {
       winner: this.winner,
       starsEarned: this.starsEarned || 0,
       mvpAwards: this.mvpAwards,
-      events: this.flushEvents(),
+      events: consumeEvents ? this.flushEvents() : [],
     };
   }
 }

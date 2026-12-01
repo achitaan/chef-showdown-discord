@@ -73,7 +73,8 @@ npm run dev
 4. **Expose via HTTPS & Map URLs**:
    - Host the included `Dockerfile` on Railway, Render, Fly.io, or Cloud Run — **or** run a quick Cloudflare Tunnel (`cloudflared tunnel --url http://localhost:3000`).
    - In Discord Developer Portal → **Activities → URL Mappings**, map prefix `/` to your HTTPS domain. Both `/api/*` + `/.proxy/api/*` and `/ws` + `/.proxy/ws` are pre-wired on the server!
-5. **Jump into Voice Chat & Cook!** Click the **Rocket** icon in any Discord Voice Channel and launch **Chef Showdown** together!
+   - Run one server instance with WebSocket upgrades enabled. The room roster and live kitchen simulation are held in that process.
+5. **Play with friends.** For an unpublished Activity, grant each friend's Discord account access through the application's **App Testers** settings and have them accept the invitation. Launch the Activity in a voice call. Friends select **Join Activity** in the same call, or use the lobby’s **Invite friends** button in a server voice channel. Wait until both names appear as chefs before the host presses **Start**. Anyone joining mid-round watches that round and can select **Join Kitchen** back in the lobby.
 
 ---
 
