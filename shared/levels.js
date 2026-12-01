@@ -409,6 +409,31 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv15_salsa_express',
+    number: 15,
+    worldIndex: 4,
+    restaurantId: 'taco_cantina',
+    name: 'Salsa Express',
+    mapTag: 'Split Express',
+    description: 'Dual split pass counters with a center express shortcut lane for fiery Fiesta Tacos.',
+    menuItems: ['street_taco', 'cheesy_taco', 'fiesta_taco', 'guac_chips', 'crispy_chips', 'agua_fresca'],
+    starThresholds: [560, 1000, 1460],
+    spawnPace: 0.94,
+    vipChance: 0.20,
+    rushHourAt: 48,
+    floorTint: { floorA: '#f7e5cf', floorB: '#e8c49e' },
+    layout: {
+      interiorStations: [
+        { x: 2, y: 3, type: 'counter' },
+        { x: 3, y: 3, type: 'chopping_board' },
+        { x: 4, y: 3, type: 'counter' },
+        { x: 6, y: 3, type: 'counter' },
+        { x: 7, y: 3, type: 'chopping_board' },
+        { x: 8, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
