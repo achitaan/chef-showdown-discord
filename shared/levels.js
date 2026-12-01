@@ -511,6 +511,32 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv19_nonnas_kitchen',
+    number: 19,
+    worldIndex: 5,
+    restaurantId: 'pizzeria',
+    name: "Nonna's Kitchen",
+    mapTag: 'Twin Benches',
+    description: 'Twin vertical prep benches with extra chopping stations for Garden Veggie Pizzas.',
+    menuItems: ['garlic_bread', 'margherita_pizza', 'pepperoni_pizza', 'veggie_pizza', 'italian_soda'],
+    starThresholds: [620, 1100, 1580],
+    spawnPace: 0.90,
+    vipChance: 0.24,
+    rushHourAt: 50,
+    floorTint: { floorA: '#f2e3cf', floorB: '#dec1a3' },
+    layout: {
+      interiorStations: [
+        { x: 3, y: 2, type: 'counter' },
+        { x: 3, y: 3, type: 'chopping_board' },
+        { x: 3, y: 4, type: 'counter' },
+        { x: 5, y: 3, type: 'counter' },
+        { x: 7, y: 2, type: 'counter' },
+        { x: 7, y: 3, type: 'chopping_board' },
+        { x: 7, y: 4, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
