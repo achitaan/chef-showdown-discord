@@ -99,6 +99,31 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv3_double_decker',
+    number: 3,
+    worldIndex: 1,
+    restaurantId: 'burger_diner',
+    name: 'Double-Decker Alley',
+    mapTag: 'Twin Columns',
+    description: 'Twin vertical prep bars with center chopping boards as veggie burgers arrive.',
+    menuItems: ['classic_burger', 'cheeseburger', 'veggie_burger', 'crispy_fries', 'soda'],
+    starThresholds: [480, 860, 1250],
+    spawnPace: 1.00,
+    vipChance: 0.14,
+    rushHourAt: 40,
+    floorTint: { floorA: '#f5e8d7', floorB: '#e3c7ab' },
+    layout: {
+      interiorStations: [
+        { x: 3, y: 2, type: 'counter' },
+        { x: 3, y: 3, type: 'chopping_board' },
+        { x: 3, y: 4, type: 'counter' },
+        { x: 7, y: 2, type: 'counter' },
+        { x: 7, y: 3, type: 'chopping_board' },
+        { x: 7, y: 4, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
