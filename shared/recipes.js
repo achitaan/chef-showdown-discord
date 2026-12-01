@@ -102,29 +102,52 @@ export const ITEMS = {
   pepperoni_pizza:   { id: 'pepperoni_pizza', name: 'Pepperoni Pizza', short: 'Pepperoni', color: '#c63d2f', servable: true, points: 185 },
   veggie_pizza:      { id: 'veggie_pizza', name: 'Garden Veggie Pizza', short: 'Veggie Piz', color: '#558b2f', servable: true, points: 215 },
   supreme_pizza:     { id: 'supreme_pizza', name: 'Supreme Pizza', short: 'Supreme', color: '#bf360c', servable: true, points: 235 },
+
+  // === TACO CANTINA ===
+  tortilla:          { id: 'tortilla', name: 'Corn Tortilla', short: 'Tortilla', color: '#f3d078' },
+  raw_carnitas:      { id: 'raw_carnitas', name: 'Raw Carnitas', short: 'Raw Meat', color: '#d46a6a' },
+  cooked_carnitas:   { id: 'cooked_carnitas', name: 'Sizzled Carnitas', short: 'Carnitas', color: '#8d4925' },
+  raw_chips:         { id: 'raw_chips', name: 'Tortilla Strips', short: 'Raw Chips', color: '#f6df9b' },
+  crispy_chips:      { id: 'crispy_chips', name: 'Tortilla Chips', short: 'Chips', color: '#f5b82e', servable: true, points: 85 },
+  salsa_tomato:      { id: 'salsa_tomato', name: 'Chili Tomato', short: 'Chili Tom', color: '#e53935' },
+  fresh_salsa:       { id: 'fresh_salsa', name: 'Fresh Salsa', short: 'Salsa', color: '#d32f2f' },
+  agua_fresca:       { id: 'agua_fresca', name: 'Lime Agua Fresca', short: 'Agua Frsc', color: '#7cb342', servable: true, points: 70 },
+  // Taco assemblies
+  street_taco:       { id: 'street_taco', name: 'Street Taco', short: 'Street Taco', color: '#d98c35', servable: true, points: 115 },
+  cheesy_taco:       { id: 'cheesy_taco', name: 'Cheesy Taco', short: 'Chz Taco', color: '#f5a623', servable: true, points: 150 },
+  taco_salsa:        { id: 'taco_salsa', name: 'Taco + Salsa', short: 'Taco+Salsa', color: '#e05336' },
+  taco_guac:         { id: 'taco_guac', name: 'Taco + Guac', short: 'Taco+Guac', color: '#7cb342' },
+  cheesy_taco_salsa: { id: 'cheesy_taco_salsa', name: 'Cheesy Salsa Taco', short: 'Chz+Salsa', color: '#eb6b2b' },
+  cheesy_taco_guac:  { id: 'cheesy_taco_guac', name: 'Cheesy Guac Taco', short: 'Chz+Guac', color: '#9ccc65' },
+  fiesta_taco:       { id: 'fiesta_taco', name: 'Fiesta Taco', short: 'Fiesta Taco', color: '#558b2f', servable: true, points: 205 },
+  supreme_taco:      { id: 'supreme_taco', name: 'Supreme Taco', short: 'Supr Taco', color: '#c62828', servable: true, points: 240 },
+  guac_chips:        { id: 'guac_chips', name: 'Chips & Guac', short: 'Chips+Guac', color: '#8bc34a', servable: true, points: 140 },
 };
 
 // Chopping transformations (input -> { output, time })
 export const CHOP_RECIPES = {
-  lettuce:     { output: 'chopped_lettuce', time: 1.55 },
-  tomato:      { output: 'chopped_tomato', time: 1.55 },
-  raw_salmon:  { output: 'sliced_salmon', time: 1.75 },
-  raw_tuna:    { output: 'sliced_tuna', time: 1.75 },
-  cucumber:    { output: 'sliced_cucumber', time: 1.4 },
-  avocado:     { output: 'sliced_avocado', time: 1.45 },
-  strawberry:  { output: 'sliced_strawberry', time: 1.45 },
-  banana:      { output: 'sliced_banana', time: 1.4 },
-  mushroom:    { output: 'sliced_mushroom', time: 1.45 },
-  bell_pepper: { output: 'sliced_pepper', time: 1.45 },
+  lettuce:      { output: 'chopped_lettuce', time: 1.55 },
+  tomato:       { output: 'chopped_tomato', time: 1.55 },
+  raw_salmon:   { output: 'sliced_salmon', time: 1.75 },
+  raw_tuna:     { output: 'sliced_tuna', time: 1.75 },
+  cucumber:     { output: 'sliced_cucumber', time: 1.4 },
+  avocado:      { output: 'sliced_avocado', time: 1.45 },
+  strawberry:   { output: 'sliced_strawberry', time: 1.45 },
+  banana:       { output: 'sliced_banana', time: 1.4 },
+  mushroom:     { output: 'sliced_mushroom', time: 1.45 },
+  bell_pepper:  { output: 'sliced_pepper', time: 1.45 },
+  salsa_tomato: { output: 'fresh_salsa', time: 1.45 },
 };
 
 // Appliance cooking rules keyed by station type -> input item -> { output, cookTime, burnTime, fireTime }
 export const APPLIANCE_RECIPES = {
   grill: {
-    raw_patty: { output: 'cooked_patty', cookTime: 3.8, burnTime: 6.2, fireTime: 10.5 },
+    raw_patty:    { output: 'cooked_patty', cookTime: 3.8, burnTime: 6.2, fireTime: 10.5 },
+    raw_carnitas: { output: 'cooked_carnitas', cookTime: 3.7, burnTime: 6.0, fireTime: 10.2 },
   },
   fryer: {
     raw_fries: { output: 'crispy_fries', cookTime: 3.6, burnTime: 5.8, fireTime: 9.8 },
+    raw_chips: { output: 'crispy_chips', cookTime: 3.4, burnTime: 5.8, fireTime: 9.8 },
   },
   rice_cooker: {
     raw_rice: { output: 'sushi_rice', cookTime: 3.4, burnTime: 7.5, fireTime: 12.5 },
@@ -143,10 +166,11 @@ export const APPLIANCE_RECIPES = {
 
 // Drink dispenser definitions (station type -> { output, brewTime })
 export const DRINK_STATIONS = {
-  soda_machine:    { output: 'soda', brewTime: 2.3 },
-  tea_brewer:      { output: 'matcha_tea', brewTime: 2.4 },
-  espresso_machine:{ output: 'caramel_latte', brewTime: 2.5 },
-  italian_soda_tap:{ output: 'italian_soda', brewTime: 2.2 },
+  soda_machine:     { output: 'soda', brewTime: 2.3 },
+  tea_brewer:       { output: 'matcha_tea', brewTime: 2.4 },
+  espresso_machine: { output: 'caramel_latte', brewTime: 2.5 },
+  italian_soda_tap: { output: 'italian_soda', brewTime: 2.2 },
+  agua_fresca_tap:  { output: 'agua_fresca', brewTime: 2.2 },
 };
 
 // Symmetric pairwise item combinations (order-independent!)
@@ -217,6 +241,22 @@ const COMBO_PAIRS = [
   ['raw_mush_pizza', 'sliced_pepper', 'raw_veggie_pizza'],
   ['raw_mush_pizza', 'pepperoni', 'raw_supreme_pizza'],
   ['raw_pepperoni', 'sliced_mushroom', 'raw_supreme_pizza'],
+
+  // === TACO CANTINA ===
+  ['tortilla', 'cooked_carnitas', 'street_taco'],
+  ['street_taco', 'cheese', 'cheesy_taco'],
+  ['street_taco', 'fresh_salsa', 'taco_salsa'],
+  ['street_taco', 'sliced_avocado', 'taco_guac'],
+  ['cheesy_taco', 'fresh_salsa', 'cheesy_taco_salsa'],
+  ['cheesy_taco', 'sliced_avocado', 'cheesy_taco_guac'],
+  ['taco_salsa', 'cheese', 'cheesy_taco_salsa'],
+  ['taco_guac', 'cheese', 'cheesy_taco_guac'],
+  ['taco_salsa', 'sliced_avocado', 'fiesta_taco'],
+  ['taco_guac', 'fresh_salsa', 'fiesta_taco'],
+  ['fiesta_taco', 'cheese', 'supreme_taco'],
+  ['cheesy_taco_salsa', 'sliced_avocado', 'supreme_taco'],
+  ['cheesy_taco_guac', 'fresh_salsa', 'supreme_taco'],
+  ['crispy_chips', 'sliced_avocado', 'guac_chips'],
 ];
 
 const COMBO_MAP = new Map();
@@ -296,6 +336,29 @@ export const RESTAURANTS = {
       { item: 'berry_waffle',       tier: 1, recipe: ['plain_waffle', 'sliced_strawberry', 'whipped_cream'], steps: 'Waffle + Sliced Berry + Cream' },
       { item: 'choco_banana_waffle',tier: 2, recipe: ['plain_waffle', 'sliced_banana', 'choco_sauce'], steps: 'Waffle + Sliced Banana + Choco' },
       { item: 'royal_waffle',       tier: 2, recipe: ['plain_waffle', 'sliced_strawberry', 'choco_sauce', 'whipped_cream'], steps: 'Berry Waffle + Choco Sauce' },
+    ],
+  },
+  taco_cantina: {
+    id: 'taco_cantina',
+    name: 'Taco Cantina',
+    subtitle: 'Sizzling Fiesta Street Grill',
+    accent: '#e67e22',
+    floorA: '#f8ecd6',
+    floorB: '#efd4b0',
+    wallColor: '#fff3df',
+    trimColor: '#1b9aaa',
+    counterTop: '#fff7e8',
+    counterBase: '#1b9aaa',
+    difficulty: 2,
+    musicTempo: 132,
+    menu: [
+      { item: 'street_taco',  tier: 1, recipe: ['tortilla', 'cooked_carnitas'], steps: 'Grill Carnitas + Tortilla' },
+      { item: 'agua_fresca',  tier: 1, recipe: ['agua_fresca'], steps: 'Tap Lime Agua Fresca' },
+      { item: 'crispy_chips', tier: 1, recipe: ['raw_chips'], steps: 'Fry Tortilla Strips' },
+      { item: 'cheesy_taco',  tier: 1, recipe: ['tortilla', 'cooked_carnitas', 'cheese'], steps: 'Street Taco + Cheese' },
+      { item: 'guac_chips',   tier: 1, recipe: ['crispy_chips', 'sliced_avocado'], steps: 'Crispy Chips + Sliced Avocado' },
+      { item: 'fiesta_taco',  tier: 2, recipe: ['tortilla', 'cooked_carnitas', 'fresh_salsa', 'sliced_avocado'], steps: 'Street Taco + Fresh Salsa + Avocado' },
+      { item: 'supreme_taco', tier: 2, recipe: ['tortilla', 'cooked_carnitas', 'cheese', 'fresh_salsa', 'sliced_avocado'], steps: 'Fiesta Taco + Cheese' },
     ],
   },
   pizzeria: {
