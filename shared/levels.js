@@ -258,6 +258,30 @@ export const LEVELS = [
       },
     },
   },
+
+  // === WORLD 3: WAFFLE BISTRO (Levels 9–12) ===
+  {
+    id: 'lv9_morning_sun',
+    number: 9,
+    worldIndex: 3,
+    restaurantId: 'waffle_bistro',
+    name: 'Morning Sun Cafe',
+    mapTag: 'Sunny Floor',
+    description: 'Compact morning bistro counter serving golden maple waffles, fruit cups, and lattes.',
+    menuItems: ['maple_waffle', 'fruit_cup', 'caramel_latte'],
+    starThresholds: [400, 740, 1100],
+    spawnPace: 1.10,
+    vipChance: 0.10,
+    rushHourAt: 35,
+    floorTint: { floorA: '#f7f5ee', floorB: '#e1f2eb' },
+    layout: {
+      interiorStations: [
+        { x: 4, y: 3, type: 'counter' },
+        { x: 5, y: 3, type: 'counter' },
+        { x: 6, y: 3, type: 'counter' },
+      ],
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
