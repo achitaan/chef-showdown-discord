@@ -227,6 +227,37 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 'lv8_omakase_grand',
+    number: 8,
+    worldIndex: 2,
+    restaurantId: 'sushi_bar',
+    name: 'Omakase Grand Bar',
+    mapTag: 'U-Bar Master',
+    description: 'U-shaped master sushi bar with 3 chopping stations, 3 rice cookers, and Dragon Rolls.',
+    menuItems: ['salmon_nigiri', 'tuna_nigiri', 'kappa_maki', 'california_roll', 'dragon_roll', 'matcha_tea'],
+    starThresholds: [600, 1040, 1500],
+    spawnPace: 0.90,
+    vipChance: 0.22,
+    rushHourAt: 50,
+    floorTint: { floorA: '#e8d7bd', floorB: '#d6be9c' },
+    layout: {
+      interiorStations: [
+        { x: 3, y: 2, type: 'counter' },
+        { x: 3, y: 3, type: 'chopping_board' },
+        { x: 3, y: 4, type: 'counter' },
+        { x: 4, y: 4, type: 'counter' },
+        { x: 5, y: 4, type: 'chopping_board' },
+        { x: 6, y: 4, type: 'counter' },
+        { x: 7, y: 4, type: 'counter' },
+        { x: 7, y: 3, type: 'chopping_board' },
+        { x: 7, y: 2, type: 'counter' },
+      ],
+      backWallOverrides: {
+        4: { type: 'rice_cooker' },
+      },
+    },
+  },
 ];
 
 export function getLevelById(levelId) {
