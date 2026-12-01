@@ -1,5 +1,6 @@
 import { CHEF_SPECIES, CHEF_HATS, GAME_MODES } from '@shared/constants.js';
 import { RESTAURANT_LIST, RESTAURANTS, ITEMS } from '@shared/recipes.js';
+import { LEVELS, WORLDS, MAX_CAMPAIGN_STARS, getLevelById, getLevelsByWorld } from '@shared/levels.js';
 import { getFoodIconSvg } from '../foodIcons.js';
 
 function esc(str) {
@@ -55,6 +56,8 @@ export class LobbyUI {
     this.lbFilter = { restaurantId: 'all', tab: 'chefs' };
     this.lbData = { entries: [], topServers: [] };
     this.recipeTab = 'burger_diner';
+    this.worldFilter = 'all';
+    this.lastCtx = null;
   }
 
   show() {
@@ -74,6 +77,7 @@ export class LobbyUI {
   }
 
   render(ctx) {
+    this.lastCtx = ctx;
     if (!this.visible) return;
     const {
       discord,
@@ -81,12 +85,16 @@ export class LobbyUI {
       lobby,
       localProfile,
       localSettings,
+      levelProgress = {},
+      totalStars = 0,
       audio,
     } = ctx;
 
     const inRoom = Boolean(lobby);
     const isHost = !inRoom || lobby.hostId === ctx.myPlayerId;
     const settings = inRoom ? lobby.settings : localSettings;
+    const activeLevel = getLevelById(settings.levelId) || LEVELS[0];
+    const visibleLevels = getLevelsByWorld(this.worldFilter);
     const myMember = inRoom ? lobby.members.find((m) => m.id === ctx.myPlayerId) : null;
     const curSpecies = myMember?.species || localProfile.species;
     const curHat = myMember?.hat || localProfile.hat;
@@ -103,6 +111,7 @@ export class LobbyUI {
                 ${discord.isDiscord
                   ? `<span class="status-pill discord">Discord Activity • ${esc(discord.guildName)}</span>`
                   : `<span class="status-pill ${connected ? 'online' : 'offline'}">${connected ? 'Multiplayer Ready' : 'Offline Solo Mode'}</span>`}
+                <span class="star-counter-pill" title="Campaign Stars Earned across all 20 Levels">★ ${totalStars} / ${MAX_CAMPAIGN_STARS}</span>
               </div>
             </div>
           </div>
@@ -206,10 +215,10 @@ export class LobbyUI {
             `}
           </section>
 
-          <!-- RIGHT COLUMN: MODE + RESTAURANT + START -->
+          <!-- RIGHT COLUMN: MODE + 20-LEVEL WORLD MAP SELECTOR + START -->
           <section class="panel-card kitchen-panel">
             <div class="panel-heading">
-              <h2>Choose Mode &amp; Kitchen</h2>
+              <h2>Choose Mode &amp; Level <span class="lv-count-tag">20 Maps • 5 Worlds</span></h2>
               ${inRoom && !isHost ? `<span class="mini-tag">Host picks settings</span>` : ''}
             </div>
 
@@ -221,22 +230,66 @@ export class LobbyUI {
                 </button>
               `).join('')}
             </div>
-            <p class="mode-desc">${esc(GAME_MODES[settings.mode]?.description || '')}</p>
 
-            <div class="restaurant-grid">
-              ${RESTAURANT_LIST.map((r) => `
-                <button class="rest-card ${settings.restaurantId === r.id ? 'active' : ''}" data-restaurant="${r.id}" ${!isHost ? 'disabled' : ''}>
-                  <div class="rest-head">
-                    <span class="rest-title">${esc(r.name)}</span>
-                    <span class="rest-stars">${'★'.repeat(r.difficulty)}${'☆'.repeat(3 - r.difficulty)}</span>
-                  </div>
-                  <div class="rest-sub">${esc(r.subtitle)}</div>
-                  <div class="rest-dishes">
-                    ${r.menu.slice(0, 4).map((m) => `<span class="mini-dish" title="${esc(ITEMS[m.item]?.name)}">${getFoodIconSvg(m.item)}</span>`).join('')}
-                  </div>
-                </button>
-              `).join('')}
+            <!-- 5 WORLD FILTER TABS -->
+            <div class="world-tabs" role="tablist" aria-label="Cuisine Worlds">
+              <button class="world-tab ${this.worldFilter === 'all' ? 'active' : ''}" data-world="all">
+                <span>All (20)</span>
+              </button>
+              ${WORLDS.map((w) => {
+                const worldLevels = getLevelsByWorld(w.id);
+                const wStars = worldLevels.reduce((sum, l) => sum + (levelProgress[l.id]?.stars || 0), 0);
+                return `
+                  <button class="world-tab ${this.worldFilter === w.id ? 'active' : ''}" data-world="${w.id}" style="--w-accent:${w.accent}">
+                    <span class="world-tab-ic">${getFoodIconSvg(w.icon)}</span>
+                    <span>${esc(w.shortName)}</span>
+                    <span class="world-tab-st">${wStars}/12★</span>
+                  </button>
+                `;
+              }).join('')}
             </div>
+
+            <!-- 20-LEVEL SCROLLABLE GRID -->
+            <div class="level-grid">
+              ${visibleLevels.map((lv) => {
+                const rest = RESTAURANTS[lv.restaurantId];
+                const prog = levelProgress[lv.id] || { stars: 0, bestScore: 0 };
+                const isSelected = activeLevel?.id === lv.id;
+                return `
+                  <button class="level-card ${isSelected ? 'active' : ''}" data-level="${lv.id}" style="--lv-accent:${rest?.accent || '#e6493a'}" ${!isHost ? 'disabled' : ''}>
+                    <div class="lv-top">
+                      <span class="lv-num">LV ${lv.number}</span>
+                      <span class="lv-map-tag">${esc(lv.mapTag)}</span>
+                      <span class="lv-stars ${prog.stars > 0 ? 'earned' : ''}">${'★'.repeat(prog.stars)}${'☆'.repeat(3 - prog.stars)}</span>
+                    </div>
+                    <div class="lv-name">${esc(lv.name)}</div>
+                    <div class="lv-foot">
+                      <span class="lv-world-lbl">${esc(rest?.name || lv.restaurantId)}</span>
+                      <div class="lv-dishes">
+                        ${lv.menuItems.slice(0, 4).map((itemId) => `<span class="mini-dish sm" title="${esc(ITEMS[itemId]?.name)}">${getFoodIconSvg(itemId)}</span>`).join('')}
+                      </div>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- ACTIVE LEVEL BRIEFING STRIP -->
+            ${activeLevel ? `
+              <div class="level-brief">
+                <div class="lb-brief-main">
+                  <span class="brief-lv-pill">LV ${activeLevel.number}</span>
+                  <strong>${esc(activeLevel.name)}</strong>
+                  <span class="brief-sep">—</span>
+                  <span class="brief-desc">${esc(activeLevel.description)}</span>
+                </div>
+                <div class="brief-goals">
+                  <span>★ ${activeLevel.starThresholds[0]}</span>
+                  <span>★★ ${activeLevel.starThresholds[1]}</span>
+                  <span>★★★ ${activeLevel.starThresholds[2]}</span>
+                </div>
+              </div>
+            ` : ''}
 
             <div class="options-bar">
               ${settings.mode !== 'endless' ? `
@@ -266,17 +319,17 @@ export class LobbyUI {
             <div class="launch-row">
               ${isHost ? `
                 <button class="btn-primary-launch" data-action="start-game">
-                  🔥 ${inRoom ? 'START KITCHEN SHOWDOWN!' : 'PLAY SOLO SHIFT!'}
+                  🔥 ${inRoom ? `START LV ${activeLevel?.number || 1}: ${esc((activeLevel?.name || 'SHOWDOWN').toUpperCase())}!` : `PLAY LV ${activeLevel?.number || 1}: ${esc((activeLevel?.name || 'SHIFT').toUpperCase())}!`}
                 </button>
               ` : `
-                <div class="waiting-banner">⏳ Waiting for <strong>${esc(lobby.members.find((m) => m.id === lobby.hostId)?.name || 'Host')}</strong> to open the kitchen…</div>
+                <div class="waiting-banner">⏳ Waiting for <strong>${esc(lobby.members.find((m) => m.id === lobby.hostId)?.name || 'Host')}</strong> to open LV ${activeLevel?.number || 1}…</div>
               `}
             </div>
 
             <div class="controls-strip">
-              <span><strong>Click / Tap Stations</strong> to Queue up to 4 Actions</span>
+              <span><strong>Click / Tap Stations</strong> Queue up to 4 Actions</span>
               <span>•</span>
-              <span><strong>WASD / Arrows + Space</strong> Direct Control</span>
+              <span><strong>WASD + Space</strong> Direct Control</span>
               <span>•</span>
               <span><strong>C</strong> Combine Hands</span>
               <span>•</span>
@@ -319,12 +372,24 @@ export class LobbyUI {
       btn.addEventListener('click', () => this.h.onUpdateProfile?.({ hat: btn.dataset.hat }));
     });
 
+    this.root.querySelectorAll('[data-world]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.worldFilter = btn.dataset.world;
+        if (this.lastCtx) this.render(this.lastCtx);
+      });
+    });
+
     if (isHost) {
       this.root.querySelectorAll('[data-mode]').forEach((btn) => {
         btn.addEventListener('click', () => this.h.onUpdateSettings?.({ mode: btn.dataset.mode }));
       });
-      this.root.querySelectorAll('[data-restaurant]').forEach((btn) => {
-        btn.addEventListener('click', () => this.h.onUpdateSettings?.({ restaurantId: btn.dataset.restaurant }));
+      this.root.querySelectorAll('[data-level]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const lv = getLevelById(btn.dataset.level);
+          if (lv) {
+            this.h.onUpdateSettings?.({ levelId: lv.id, restaurantId: lv.restaurantId });
+          }
+        });
       });
       this.root.querySelectorAll('[data-duration]').forEach((btn) => {
         btn.addEventListener('click', () => this.h.onUpdateSettings?.({ duration: Number(btn.dataset.duration) }));
@@ -454,7 +519,7 @@ export class LobbyUI {
                     <tr>
                       <td class="lb-rank">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
                       <td><strong>${esc(e.players.join(', '))}</strong><div class="lb-guild">${esc(e.guildName)}</div></td>
-                      <td>${esc(RESTAURANTS[e.restaurantId]?.name || e.restaurantId)}</td>
+                      <td>${esc(RESTAURANTS[e.restaurantId]?.name || e.restaurantId)}${e.levelNumber ? ` <span class="lb-lv-badge">LV ${e.levelNumber}</span>` : ''}</td>
                       <td class="lb-score">${e.score.toLocaleString()}</td>
                       <td>${e.maxStreak}x</td>
                     </tr>
