@@ -1923,6 +1923,7 @@ export class ChefShowdownSim {
         rank: idx + 1,
         id: c.id,
         name: c.name,
+        avatarUrl: c.avatarUrl || null,
         species: c.species,
         hat: c.hat,
         apronColor: c.apronColor,

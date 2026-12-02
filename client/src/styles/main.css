@@ -1707,6 +1707,118 @@ button:disabled {
   background: linear-gradient(180deg, #d68c54, #9c5a2c);
 }
 
+/* Discord Profile Card & Avatars (Lobby, Roster, 3D Nameplate, Podium) */
+.discord-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  border: 2px solid var(--border);
+  border-radius: 15px;
+  padding: 8px 10px;
+}
+.discord-profile-card.connected {
+  background: linear-gradient(135deg, #f3f4ff 0%, #ffffff 100%);
+  border-color: rgba(88, 101, 242, 0.45);
+}
+.dc-avatar-wrap {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.dc-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2.5px solid var(--discord);
+  display: block;
+  background: #eef0ff;
+}
+.dc-avatar.fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff5e4;
+  border-color: var(--cheddar-dark);
+}
+.dc-avatar.fallback .species-svg {
+  width: 34px;
+  height: 34px;
+}
+.dc-online-dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #23a55a;
+  border: 2px solid #fff;
+}
+.dc-profile-meta {
+  min-width: 0;
+  flex: 1;
+}
+.dc-profile-name {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-profile-handle {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-tag {
+  background: var(--discord);
+  color: #fff;
+  font-size: 0.58rem;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 5px;
+  letter-spacing: 0.04em;
+}
+.roster-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--discord);
+  flex-shrink: 0;
+}
+.chef-name-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.chef-pill-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.podium-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2.5px solid var(--discord);
+  margin: 4px auto 2px;
+  display: block;
+}
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 860px) {
   .lobby-grid { grid-template-columns: 1fr; }

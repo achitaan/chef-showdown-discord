@@ -98,6 +98,7 @@ export class ResultsUI {
                 <div class="podium-col rank-${entry.rank}">
                   <div class="podium-chef-card" style="border-color:${entry.apronColor || '#ffd147'}">
                     <div class="podium-medal">${medal}</div>
+                    ${entry.avatarUrl ? `<img class="podium-avatar" src="${esc(entry.avatarUrl)}" alt="" referrerpolicy="no-referrer" />` : ''}
                     <div class="podium-name">${esc(entry.name)}</div>
                     <div class="podium-cash">$${(entry.cashEarned || 0).toLocaleString()}</div>
                     <div class="podium-sub">${entry.dishesServed || 0} dishes${entry.doubleServes ? ` • ⚡${entry.doubleServes}` : ''}</div>

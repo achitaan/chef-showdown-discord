@@ -519,11 +519,14 @@ export class HudUI {
       const isMe = c.id === myPlayerId;
       const isTop = topChefId && topChefId === c.id;
       const cash = c.stats?.cashEarned || 0;
+      const avatarHtml = c.avatarUrl
+        ? `<img class="chef-pill-avatar" src="${esc(c.avatarUrl)}" alt="" referrerpolicy="no-referrer" />`
+        : '';
       parts.push(`
         <div class="chef-tag ${isMe ? 'me' : ''} ${isTop ? 'top-chef' : ''}" style="left:${p.x}px;top:${p.y}px">
           ${c.callout ? `<div class="chef-callout">${esc(c.callout.emoji)} ${esc(c.callout.text)}</div>` : ''}
           <span class="chef-name-pill" style="border-color:${isTop ? '#ffd147' : c.apronColor}">
-            ${isTop ? '👑 ' : isMe ? '★ ' : ''}${esc(c.name)}${cash > 0 ? `<em class="chef-cash">$${cash}</em>` : ''}
+            ${avatarHtml}${isTop ? '👑 ' : isMe ? '★ ' : ''}${esc(c.name)}${cash > 0 ? `<em class="chef-cash">$${cash}</em>` : ''}
           </span>
         </div>
       `);

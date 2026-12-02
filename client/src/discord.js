@@ -11,6 +11,8 @@ export function loadSavedProfile() {
   }
   return {
     name: `Chef ${Math.floor(100 + Math.random() * 899)}`,
+    username: null,
+    avatarUrl: null,
     species: 'raccoon',
     hat: 'toque',
   };
@@ -93,7 +95,8 @@ export async function initDiscordContext(onParticipantsChanged = null) {
       user: {
         id: `web_${Math.random().toString(36).slice(2, 9)}`,
         name: saved.name,
-        avatarUrl: null,
+        username: saved.username || null,
+        avatarUrl: saved.avatarUrl || null,
       },
       species: saved.species,
       hat: saved.hat,
@@ -125,7 +128,8 @@ export async function initDiscordContext(onParticipantsChanged = null) {
       user: {
         id: `dc_guest_${Math.random().toString(36).slice(2, 9)}`,
         name: saved.name,
-        avatarUrl: null,
+        username: saved.username || null,
+        avatarUrl: saved.avatarUrl || null,
       },
       species: saved.species,
       hat: saved.hat,
@@ -165,9 +169,11 @@ export async function initDiscordContext(onParticipantsChanged = null) {
 
     const u = auth?.user;
     const displayName = u?.global_name || u?.username || saved.name;
+    const username = u?.username || null;
+    const defaultAvatarIdx = u?.id ? Number((BigInt(u.id) >> 22n) % 6n) : 0;
     const avatarUrl = u?.avatar
       ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128`
-      : null;
+      : `https://cdn.discordapp.com/embed/avatars/${defaultAvatarIdx}.png`;
 
     let guildName = 'Discord Server';
     if (discordSdk.guildId) {
@@ -201,6 +207,7 @@ export async function initDiscordContext(onParticipantsChanged = null) {
       user: {
         id: u?.id || `dc_${Math.random().toString(36).slice(2, 9)}`,
         name: displayName,
+        username,
         avatarUrl,
       },
       species: saved.species,

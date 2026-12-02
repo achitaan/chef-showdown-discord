@@ -115,6 +115,9 @@ export class LobbyUI {
     const curSpecies = myMember?.species || localProfile.species;
     const curHat = myMember?.hat || localProfile.hat;
     const curName = myMember?.name || localProfile.name;
+    const curAvatar = myMember?.avatarUrl || localProfile.avatarUrl || discord?.user?.avatarUrl || null;
+    const curUsername = localProfile.username || discord?.user?.username || null;
+    const curSpeciesObj = CHEF_SPECIES.find((s) => s.id === curSpecies) || CHEF_SPECIES[0];
 
     this.root.innerHTML = `
       <div class="lobby-shell">
@@ -142,15 +145,27 @@ export class LobbyUI {
         </header>
 
         <main class="lobby-grid">
-          <!-- LEFT COLUMN: CHEF PROFILE + FRIENDS / ROOM -->
+          <!-- LEFT COLUMN: DISCORD PROFILE + CHEF + FRIENDS / ROOM -->
           <section class="panel-card chef-panel">
-            <div class="panel-heading">
-              <h2>Your Chef</h2>
-              <span class="mini-tag">${esc(CHEF_SPECIES.find((s) => s.id === curSpecies)?.name || 'Chef')}</span>
+            <div class="discord-profile-card ${discord.isDiscord ? 'connected' : ''}">
+              <div class="dc-avatar-wrap">
+                ${curAvatar
+                  ? `<img class="dc-avatar" src="${esc(curAvatar)}" alt="${esc(curName)}" referrerpolicy="no-referrer" />`
+                  : `<div class="dc-avatar fallback">${getSpeciesFaceSvg(curSpeciesObj)}</div>`}
+                <span class="dc-online-dot" title="Online"></span>
+              </div>
+              <div class="dc-profile-meta">
+                <div class="dc-profile-name">${esc(curName)}</div>
+                <div class="dc-profile-handle">
+                  ${discord.isDiscord
+                    ? `<span class="dc-tag">DISCORD</span> ${curUsername ? `@${esc(curUsername)}` : esc(discord.guildName)}`
+                    : `${curUsername ? `@${esc(curUsername)} • ` : ''}${esc(curSpeciesObj.name)}`}
+                </div>
+              </div>
             </div>
 
             <div class="field-row">
-              <label for="chef-name-input">Chef Name</label>
+              <label for="chef-name-input">Chef Display Name</label>
               <input id="chef-name-input" class="text-input" maxlength="22" value="${esc(curName)}" placeholder="Enter your name" />
             </div>
 
@@ -211,7 +226,9 @@ export class LobbyUI {
                 ${lobby.members.map((m) => `
                   <div class="roster-item ${m.id === ctx.myPlayerId ? 'is-me' : ''}">
                     <div class="roster-left">
-                      <span class="apron-dot" style="background:${m.team === 'blue' && settings.mode === 'versus' ? '#2d8cf0' : m.team === 'red' && settings.mode === 'versus' ? '#e6493a' : m.apronColor}"></span>
+                      ${m.avatarUrl
+                        ? `<img class="roster-avatar" src="${esc(m.avatarUrl)}" alt="" referrerpolicy="no-referrer" style="border-color:${m.team === 'blue' && settings.mode === 'versus' ? '#2d8cf0' : m.team === 'red' && settings.mode === 'versus' ? '#e6493a' : m.apronColor}" />`
+                        : `<span class="apron-dot" style="background:${m.team === 'blue' && settings.mode === 'versus' ? '#2d8cf0' : m.team === 'red' && settings.mode === 'versus' ? '#e6493a' : m.apronColor}"></span>`}
                       <span class="roster-name">${esc(m.name)} ${m.id === lobby.hostId ? '👑' : ''}</span>
                     </div>
                     <div class="roster-right">

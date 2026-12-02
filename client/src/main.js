@@ -646,9 +646,10 @@ async function boot() {
   appState.myPlayerId = discordCtx.user.id;
   appState.localProfile = {
     name: discordCtx.user.name,
+    username: discordCtx.user.username || null,
     species: discordCtx.species || 'raccoon',
     hat: discordCtx.hat || 'toque',
-    avatarUrl: discordCtx.user.avatarUrl,
+    avatarUrl: discordCtx.user.avatarUrl || null,
   };
 
   renderLobby();
