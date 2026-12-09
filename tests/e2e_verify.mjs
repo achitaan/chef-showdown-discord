@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import WebSocket from 'ws';
 import { createServer } from '../server/index.js';
 
@@ -75,7 +76,12 @@ class CdpClient {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  const { server } = createServer();
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(),'chef-e2e-'));
+  process.once('exit',() => fs.rmSync(dataDir,{recursive:true,force:true}));
+  const { server } = createServer({
+    leaderboardFile:path.join(dataDir,'scores.json'),
+    progressionFile:path.join(dataDir,'progress.json'),
+  });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
   const appUrl = `http://127.0.0.1:${port}/`;

@@ -1,0 +1,3322 @@
+{
+  "format": 1,
+  "units": "world XYZ; grid [col,row] is floor(x),floor(z) for walk cells; +X screen right, +Z toward camera. One world unit per tile. Cell centres at +0.5. Explicit interaction cell overrides floor(mesh support).",
+  "method": "Reference pixel origin top-left. Subtract crop offset, invert archived vertical-FOV pinhole camera. Ray intersect y=.972 for the inferred centre of the supported footprint, not top of food; cookers and dispensers hide their bases. Mean same-object solutions across both views. Camera metadata validates against lip landmarks. Decimal coordinates are construction targets, not measurement precision.",
+  "limits": "Typical click uncertainty 2-4 px on a tray, 5-9 px for a tall appliance. Single view does not determine height/depth. Furniture y is an assumed measurement surface, not a floor origin. The underside of the pass is not its upper edge. HUD panels and foreground character portraits are not furniture.",
+  "cameras": {
+    "1": {
+      "viewport": [
+        994,
+        559
+      ],
+      "ref": [
+        909,
+        559
+      ],
+      "offset": [
+        -86,
+        0
+      ],
+      "pos": [
+        4,
+        18.097243942279388,
+        24.366611190221633
+      ],
+      "target": [
+        4,
+        4.14725963784486,
+        6.518267130928724
+      ],
+      "fov": 25.98564656662905,
+      "pitch": 38.010622419740926,
+      "lipFar": [
+        [
+          371.5,
+          242
+        ],
+        [
+          622.5,
+          242
+        ]
+      ],
+      "lipNear": [
+        [
+          336.6,
+          495
+        ],
+        [
+          657.4,
+          495
+        ]
+      ]
+    },
+    "122": {
+      "viewport": [
+        373,
+        839
+      ],
+      "ref": [
+        365,
+        839
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "pos": [
+        4,
+        17.203995915504212,
+        8.382908667419532
+      ],
+      "target": [
+        4,
+        3.600881295703358,
+        2.7034518274068633
+      ],
+      "fov": 65.39321672409106,
+      "pitch": 67.33890242093341,
+      "lipFar": [
+        [
+          76.5,
+          399
+        ],
+        [
+          296.5,
+          399
+        ]
+      ],
+      "lipNear": [
+        [
+          53.5,
+          722
+        ],
+        [
+          319.5,
+          722
+        ]
+      ]
+    },
+    "5": {
+      "viewport": [
+        688,
+        395
+      ],
+      "ref": [
+        675,
+        395
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "pos": [
+        4,
+        18.365508500858553,
+        27.312290864984423
+      ],
+      "target": [
+        4,
+        4.28311586510147,
+        6.734086386252283
+      ],
+      "fov": 23.100261952366925,
+      "pitch": 34.385215564926256,
+      "lipFar": [
+        [
+          252.1,
+          182
+        ],
+        [
+          435.9,
+          182
+        ]
+      ],
+      "lipNear": [
+        [
+          227.7,
+          353
+        ],
+        [
+          460.3,
+          353
+        ]
+      ]
+    },
+    "121-versus": {
+      "viewport": [
+        603,
+        339
+      ],
+      "ref": [
+        631,
+        357
+      ],
+      "offset": [
+        12,
+        5
+      ],
+      "pos": [
+        4,
+        18.63421454803012,
+        26.936895685078518
+      ],
+      "target": [
+        4,
+        4.104124641241286,
+        6.746010079697726
+      ],
+      "fov": 22.122830909571093,
+      "pitch": 35.740152871721904,
+      "lipFar": [
+        [
+          218.6,
+          147
+        ],
+        [
+          384.4,
+          147
+        ]
+      ],
+      "lipNear": [
+        [
+          196.9,
+          304
+        ],
+        [
+          406.1,
+          304
+        ]
+      ]
+    },
+    "121-wide-versus": {
+      "viewport": [
+        1280,
+        720
+      ],
+      "ref": [
+        1280,
+        720
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "pos": [
+        4,
+        18.634214548030123,
+        26.936895685078515
+      ],
+      "target": [
+        4,
+        4.104124641241288,
+        6.746010079697722
+      ],
+      "fov": 22.122830909571093,
+      "pitch": 35.74015287172191,
+      "lipFar": [
+        [
+          463.9,
+          312.2
+        ],
+        [
+          816.1,
+          312.2
+        ]
+      ],
+      "lipNear": [
+        [
+          417.9,
+          645.7
+        ],
+        [
+          862.1,
+          645.7
+        ]
+      ]
+    }
+  },
+  "referenceFiles": {
+    "1": {
+      "name": "codex-clipboard-b0f98c12-6c59-4665-b000-914b426f88a2.png",
+      "sha256": "d0ef69c850513914d9060c0749078bc3971293947e6e3de625ed3c31857000aa"
+    },
+    "122": {
+      "name": "codex-clipboard-96fb253d-5bce-486f-b3b3-3a90a2141412.png",
+      "sha256": "7fc298e8e919216a9193c446ddba8fbcbca1510558ca58073ad062d373c2824a"
+    },
+    "5": {
+      "name": "codex-clipboard-9b40a06e-0a54-4eca-b44e-d3f1e440a1fa.png",
+      "sha256": "f056c37c28aba6c86e324943bac7d750d37d83a7ed80689df504507973627adf"
+    },
+    "121-versus": {
+      "name": "codex-clipboard-8c96b93b-caf0-4413-8f23-4468a22fcc32.png",
+      "sha256": "3c15bb3a72eae914921bd53cb8e8838dbeaac68e7709515b21f9c0b6a5086003"
+    }
+  },
+  "maps": {
+    "sd_burger": {
+      "grid": [
+        8,
+        10
+      ],
+      "clearAisleCells": {
+        "xInclusive": [
+          1,
+          6
+        ],
+        "rowInclusive": [
+          1,
+          8
+        ],
+        "worldXZ": [
+          1,
+          1,
+          7,
+          9
+        ]
+      },
+      "deck": {
+        "supportY": 0.972,
+        "outerXZ": [
+          [
+            -0.5,
+            0.14
+          ],
+          [
+            8.48,
+            0.14
+          ],
+          [
+            8.52,
+            11.38
+          ],
+          [
+            -0.51,
+            11.38
+          ]
+        ],
+        "innerXZ": [
+          [
+            1,
+            1
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            7,
+            9
+          ],
+          [
+            1,
+            9
+          ]
+        ],
+        "construction": "U-shaped working bank (left, near, right) plus thin far service sill. Fill every non-interactive perimeter cell with counter/collision; no visible four food pads at the back. Far and side edges from registered refs; near outer line clipped, inferred apron; crop is not a wall.",
+        "nearExtentEvidence": "At y=838 in phone reference, the red near apron is still visible. Intersecting with its supporting plane gives z=11.237; use 11.38 as a construction allowance outside row 9. Its exact endpoint is not observed."
+      },
+      "spawnCells": [
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          5,
+          4
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          7
+        ]
+      ],
+      "proposedStations": [
+        {
+          "key": "B1",
+          "type": "salad_station",
+          "cell": [
+            0,
+            2
+          ],
+          "frontTowardAisle": "+X",
+          "supportXYZ": [
+            0.232,
+            0.972,
+            2.023
+          ],
+          "renderOffsetXZ": [
+            -0.268,
+            -0.477
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                248,
+                268
+              ],
+              "invertedXYZ": [
+                0.2119,
+                0.972,
+                2.0217
+              ],
+              "reprojectedPx": [
+                248.86,
+                268.03
+              ],
+              "errorPx": 0.9
+            },
+            "122": {
+              "supportPx": [
+                46,
+                434
+              ],
+              "invertedXYZ": [
+                0.2531,
+                0.972,
+                2.0249
+              ],
+              "reprojectedPx": [
+                45.22,
+                433.93
+              ],
+              "errorPx": 0.8
+            }
+          }
+        },
+        {
+          "key": "B2",
+          "type": "bun_station",
+          "cell": [
+            0,
+            3
+          ],
+          "frontTowardAisle": "+X",
+          "supportXYZ": [
+            0.23,
+            0.972,
+            3.777
+          ],
+          "renderOffsetXZ": [
+            -0.27,
+            0.277
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                241,
+                313
+              ],
+              "invertedXYZ": [
+                0.2306,
+                0.972,
+                3.6619
+              ],
+              "reprojectedPx": [
+                240.4,
+                316.32
+              ],
+              "errorPx": 3.4
+            },
+            "122": {
+              "supportPx": [
+                39,
+                502
+              ],
+              "invertedXYZ": [
+                0.2287,
+                0.972,
+                3.8917
+              ],
+              "reprojectedPx": [
+                39.44,
+                497.65
+              ],
+              "errorPx": 4.4
+            }
+          }
+        },
+        {
+          "key": "B3",
+          "type": "grill",
+          "cell": [
+            0,
+            5
+          ],
+          "frontTowardAisle": "+X",
+          "supportXYZ": [
+            0.214,
+            0.972,
+            5.251
+          ],
+          "renderOffsetXZ": [
+            -0.286,
+            -0.249
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                234,
+                355
+              ],
+              "invertedXYZ": [
+                0.2366,
+                0.972,
+                5.0625
+              ],
+              "reprojectedPx": [
+                231.9,
+                360.93
+              ],
+              "errorPx": 6.3
+            },
+            "122": {
+              "supportPx": [
+                32,
+                563
+              ],
+              "invertedXYZ": [
+                0.1908,
+                0.972,
+                5.4399
+              ],
+              "reprojectedPx": [
+                33.63,
+                555.32
+              ],
+              "errorPx": 7.9
+            }
+          }
+        },
+        {
+          "key": "B4",
+          "type": "grill",
+          "cell": [
+            0,
+            6
+          ],
+          "frontTowardAisle": "+X",
+          "supportXYZ": [
+            0.216,
+            0.972,
+            6.505
+          ],
+          "renderOffsetXZ": [
+            -0.284,
+            0.005
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                225,
+                398
+              ],
+              "invertedXYZ": [
+                0.2049,
+                0.972,
+                6.382
+              ],
+              "reprojectedPx": [
+                224.81,
+                402.19
+              ],
+              "errorPx": 4.2
+            },
+            "122": {
+              "supportPx": [
+                29,
+                613
+              ],
+              "invertedXYZ": [
+                0.2272,
+                0.972,
+                6.6288
+              ],
+              "reprojectedPx": [
+                29.01,
+                607.66
+              ],
+              "errorPx": 5.3
+            }
+          }
+        },
+        {
+          "key": "B5",
+          "type": "patty_source",
+          "cell": [
+            0,
+            8
+          ],
+          "frontTowardAisle": "+X",
+          "supportXYZ": [
+            0.5,
+            0.972,
+            8.188
+          ],
+          "renderOffsetXZ": [
+            0.0,
+            -0.312
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                225,
+                460
+              ],
+              "invertedXYZ": [
+                0.4136,
+                0.972,
+                8.1073
+              ],
+              "reprojectedPx": [
+                228.98,
+                463.08
+              ],
+              "errorPx": 5.0
+            },
+            "122": {
+              "supportPx": [
+                38,
+                687
+              ],
+              "invertedXYZ": [
+                0.5864,
+                0.972,
+                8.2693
+              ],
+              "reprojectedPx": [
+                34.56,
+                683.18
+              ],
+              "errorPx": 5.1
+            }
+          }
+        },
+        {
+          "key": "B6",
+          "type": "fryer",
+          "cell": [
+            7,
+            3
+          ],
+          "frontTowardAisle": "-X",
+          "supportXYZ": [
+            7.351,
+            0.972,
+            3.2
+          ],
+          "renderOffsetXZ": [
+            -0.149,
+            -0.3
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                563,
+                300
+              ],
+              "invertedXYZ": [
+                7.4156,
+                0.972,
+                3.2037
+              ],
+              "reprojectedPx": [
+                560.11,
+                299.9
+              ],
+              "errorPx": 2.9
+            },
+            "122": {
+              "supportPx": [
+                313,
+                476
+              ],
+              "invertedXYZ": [
+                7.2862,
+                0.972,
+                3.1964
+              ],
+              "reprojectedPx": [
+                315.51,
+                476.13
+              ],
+              "errorPx": 2.5
+            }
+          }
+        },
+        {
+          "key": "B7",
+          "type": "fryer",
+          "cell": [
+            7,
+            5
+          ],
+          "frontTowardAisle": "-X",
+          "supportXYZ": [
+            7.274,
+            0.972,
+            5.253
+          ],
+          "renderOffsetXZ": [
+            -0.226,
+            -0.247
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                569,
+                359
+              ],
+              "invertedXYZ": [
+                7.3463,
+                0.972,
+                5.1899
+              ],
+              "reprojectedPx": [
+                565.89,
+                360.99
+              ],
+              "errorPx": 3.7
+            },
+            "122": {
+              "supportPx": [
+                316,
+                558
+              ],
+              "invertedXYZ": [
+                7.2022,
+                0.972,
+                5.3171
+              ],
+              "reprojectedPx": [
+                318.7,
+                555.4
+              ],
+              "errorPx": 3.7
+            }
+          }
+        },
+        {
+          "key": "B8",
+          "type": "soda_dispenser",
+          "cell": [
+            7,
+            8
+          ],
+          "frontTowardAisle": "-X",
+          "supportXYZ": [
+            7.637,
+            0.972,
+            8.013
+          ],
+          "renderOffsetXZ": [
+            0.137,
+            -0.487
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                596,
+                450
+              ],
+              "invertedXYZ": [
+                7.599,
+                0.972,
+                7.842
+              ],
+              "reprojectedPx": [
+                599.03,
+                456.43
+              ],
+              "errorPx": 7.1
+            },
+            "122": {
+              "supportPx": [
+                346,
+                683
+              ],
+              "invertedXYZ": [
+                7.6745,
+                0.972,
+                8.1841
+              ],
+              "reprojectedPx": [
+                343.69,
+                675.03
+              ],
+              "errorPx": 8.3
+            }
+          }
+        },
+        {
+          "key": "B9",
+          "type": "trash",
+          "cell": [
+            2,
+            9
+          ],
+          "frontTowardAisle": "-Z",
+          "supportXYZ": [
+            2.418,
+            0.972,
+            9.579
+          ],
+          "renderOffsetXZ": [
+            -0.082,
+            0.079
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                325,
+                517
+              ],
+              "invertedXYZ": [
+                2.4216,
+                0.972,
+                9.5341
+              ],
+              "reprojectedPx": [
+                324.67,
+                518.89
+              ],
+              "errorPx": 1.9
+            },
+            "122": {
+              "supportPx": [
+                115,
+                753
+              ],
+              "invertedXYZ": [
+                2.4135,
+                0.972,
+                9.6247
+              ],
+              "reprojectedPx": [
+                115.29,
+                750.7
+              ],
+              "errorPx": 2.3
+            }
+          }
+        },
+        {
+          "key": "B10",
+          "type": "hotplate",
+          "cell": [
+            4,
+            9
+          ],
+          "frontTowardAisle": "-Z",
+          "supportXYZ": [
+            4.212,
+            0.972,
+            9.47
+          ],
+          "renderOffsetXZ": [
+            -0.288,
+            -0.03
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                425,
+                512
+              ],
+              "invertedXYZ": [
+                4.258,
+                0.972,
+                9.4145
+              ],
+              "reprojectedPx": [
+                422.52,
+                514.32
+              ],
+              "errorPx": 3.4
+            },
+            "122": {
+              "supportPx": [
+                194,
+                748
+              ],
+              "invertedXYZ": [
+                4.1669,
+                0.972,
+                9.5253
+              ],
+              "reprojectedPx": [
+                196.02,
+                745.23
+              ],
+              "errorPx": 3.4
+            }
+          }
+        },
+        {
+          "key": "B11",
+          "type": "hotplate",
+          "cell": [
+            5,
+            9
+          ],
+          "frontTowardAisle": "-Z",
+          "supportXYZ": [
+            5.625,
+            0.972,
+            9.47
+          ],
+          "renderOffsetXZ": [
+            0.125,
+            -0.03
+          ],
+          "measured": {
+            "1": {
+              "supportPx": [
+                501,
+                512
+              ],
+              "invertedXYZ": [
+                5.6588,
+                0.972,
+                9.4145
+              ],
+              "reprojectedPx": [
+                499.34,
+                514.32
+              ],
+              "errorPx": 2.9
+            },
+            "122": {
+              "supportPx": [
+                258,
+                748
+              ],
+              "invertedXYZ": [
+                5.5906,
+                0.972,
+                9.5253
+              ],
+              "reprojectedPx": [
+                259.44,
+                745.23
+              ],
+              "errorPx": 3.1
+            }
+          }
+        },
+        {
+          "key": "W1",
+          "type": "serve_window",
+          "cell": [
+            1,
+            0
+          ],
+          "slotIndex": 0,
+          "frontTowardAisle": "+Z",
+          "supportXYZ": [
+            0.72,
+            0.972,
+            0.51
+          ],
+          "buyerFootXYZ": [
+            0.72,
+            0,
+            -0.65
+          ],
+          "buyerFaces": "+Z",
+          "note": "Continuous pass, invisible interaction zone, not a plated station. Use explicit buyer X; simulation currently derives it from cell.x+.5."
+        },
+        {
+          "key": "W2",
+          "type": "serve_window",
+          "cell": [
+            2,
+            0
+          ],
+          "slotIndex": 1,
+          "frontTowardAisle": "+Z",
+          "supportXYZ": [
+            2.87,
+            0.972,
+            0.51
+          ],
+          "buyerFootXYZ": [
+            2.87,
+            0,
+            -0.65
+          ],
+          "buyerFaces": "+Z",
+          "note": "Continuous pass, invisible interaction zone, not a plated station. Use explicit buyer X; simulation currently derives it from cell.x+.5."
+        },
+        {
+          "key": "W3",
+          "type": "serve_window",
+          "cell": [
+            5,
+            0
+          ],
+          "slotIndex": 2,
+          "frontTowardAisle": "+Z",
+          "supportXYZ": [
+            5.03,
+            0.972,
+            0.51
+          ],
+          "buyerFootXYZ": [
+            5.03,
+            0,
+            -0.65
+          ],
+          "buyerFaces": "+Z",
+          "note": "Continuous pass, invisible interaction zone, not a plated station. Use explicit buyer X; simulation currently derives it from cell.x+.5."
+        },
+        {
+          "key": "W4",
+          "type": "serve_window",
+          "cell": [
+            6,
+            0
+          ],
+          "slotIndex": 3,
+          "frontTowardAisle": "+Z",
+          "supportXYZ": [
+            7.18,
+            0.972,
+            0.51
+          ],
+          "buyerFootXYZ": [
+            7.18,
+            0,
+            -0.65
+          ],
+          "buyerFaces": "+Z",
+          "note": "Continuous pass, invisible interaction zone, not a plated station. Use explicit buyer X; simulation currently derives it from cell.x+.5."
+        }
+      ],
+      "decor": [
+        {
+          "key": "D1",
+          "object": "rear long table top",
+          "source": "1",
+          "pixel": [
+            260,
+            129
+          ],
+          "markerXYZ": [
+            -0.0766,
+            1.16,
+            -3.9017
+          ],
+          "floorXZ": [
+            -0.0766,
+            -3.9017
+          ],
+          "axis": "Z",
+          "assumption": "marker Y=1.16"
+        },
+        {
+          "key": "D2",
+          "object": "rear left booth back crest",
+          "source": "1",
+          "pixel": [
+            191,
+            109
+          ],
+          "markerXYZ": [
+            -1.9125,
+            1.66,
+            -4.105
+          ],
+          "floorXZ": [
+            -1.9125,
+            -4.105
+          ],
+          "axis": "Z",
+          "assumption": "marker Y=1.66"
+        },
+        {
+          "key": "D3",
+          "object": "stool seat, beside long table",
+          "source": "1",
+          "pixel": [
+            304,
+            108
+          ],
+          "markerXYZ": [
+            1.0033,
+            0.99,
+            -5.321
+          ],
+          "floorXZ": [
+            1.0033,
+            -5.321
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D4",
+          "object": "stool seat, beside long table",
+          "source": "1",
+          "pixel": [
+            302,
+            126
+          ],
+          "markerXYZ": [
+            1.0165,
+            0.99,
+            -4.344
+          ],
+          "floorXZ": [
+            1.0165,
+            -4.344
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D5",
+          "object": "stool seat, beside long table",
+          "source": "1",
+          "pixel": [
+            299,
+            145
+          ],
+          "markerXYZ": [
+            1.0061,
+            0.99,
+            -3.3597
+          ],
+          "floorXZ": [
+            1.0061,
+            -3.3597
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D6",
+          "object": "stool seat, beside long table",
+          "source": "1",
+          "pixel": [
+            296,
+            166
+          ],
+          "markerXYZ": [
+            1.0034,
+            0.99,
+            -2.3239
+          ],
+          "floorXZ": [
+            1.0034,
+            -2.3239
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D7",
+          "object": "outer left stool seat (last row partly in shade)",
+          "source": "1",
+          "pixel": [
+            108,
+            143
+          ],
+          "markerXYZ": [
+            -4.1195,
+            0.99,
+            -3.4611
+          ],
+          "floorXZ": [
+            -4.1195,
+            -3.4611
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D8",
+          "object": "outer left stool seat (last row partly in shade)",
+          "source": "1",
+          "pixel": [
+            102,
+            164
+          ],
+          "markerXYZ": [
+            -4.0711,
+            0.99,
+            -2.4203
+          ],
+          "floorXZ": [
+            -4.0711,
+            -2.4203
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D9",
+          "object": "outer left stool seat (last row partly in shade)",
+          "source": "1",
+          "pixel": [
+            96,
+            184
+          ],
+          "markerXYZ": [
+            -4.0345,
+            0.99,
+            -1.4768
+          ],
+          "floorXZ": [
+            -4.0345,
+            -1.4768
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D10",
+          "object": "outer left stool seat (last row partly in shade)",
+          "source": "1",
+          "pixel": [
+            83,
+            207
+          ],
+          "markerXYZ": [
+            -4.146,
+            0.99,
+            -0.4452
+          ],
+          "floorXZ": [
+            -4.146,
+            -0.4452
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D11",
+          "object": "jukebox base, arched central unit",
+          "source": "1",
+          "pixel": [
+            458,
+            148
+          ],
+          "markerXYZ": [
+            5.3242,
+            0,
+            -4.8042
+          ],
+          "floorXZ": [
+            5.3242,
+            -4.8042
+          ],
+          "axis": null,
+          "assumption": "marker Y=0"
+        },
+        {
+          "key": "D12",
+          "object": "rear pedestal/sign base; NOT a second jukebox",
+          "source": "1",
+          "pixel": [
+            337,
+            147
+          ],
+          "markerXYZ": [
+            1.9126,
+            0,
+            -4.8574
+          ],
+          "floorXZ": [
+            1.9126,
+            -4.8574
+          ],
+          "axis": null,
+          "assumption": "marker Y=0"
+        },
+        {
+          "key": "D13",
+          "object": "right booth table top",
+          "source": "1",
+          "pixel": [
+            544,
+            130
+          ],
+          "markerXYZ": [
+            7.5861,
+            1.16,
+            -3.8497
+          ],
+          "floorXZ": [
+            7.5861,
+            -3.8497
+          ],
+          "axis": "X",
+          "assumption": "marker Y=1.16"
+        },
+        {
+          "key": "D14",
+          "object": "right booth table top",
+          "source": "1",
+          "pixel": [
+            547,
+            186
+          ],
+          "markerXYZ": [
+            7.4263,
+            1.16,
+            -1.129
+          ],
+          "floorXZ": [
+            7.4263,
+            -1.129
+          ],
+          "axis": "X",
+          "assumption": "marker Y=1.16"
+        },
+        {
+          "key": "D15",
+          "object": "right booth table top",
+          "source": "1",
+          "pixel": [
+            673,
+            164
+          ],
+          "markerXYZ": [
+            10.7754,
+            1.16,
+            -2.1541
+          ],
+          "floorXZ": [
+            10.7754,
+            -2.1541
+          ],
+          "axis": "X",
+          "assumption": "marker Y=1.16"
+        },
+        {
+          "key": "D16",
+          "object": "right booth table top",
+          "source": "1",
+          "pixel": [
+            691,
+            220
+          ],
+          "markerXYZ": [
+            10.7839,
+            1.16,
+            0.3553
+          ],
+          "floorXZ": [
+            10.7839,
+            0.3553
+          ],
+          "axis": "X",
+          "assumption": "marker Y=1.16"
+        },
+        {
+          "key": "D17",
+          "object": "right booth upper back crest",
+          "source": "1",
+          "pixel": [
+            529,
+            97
+          ],
+          "markerXYZ": [
+            7.2211,
+            1.66,
+            -4.7538
+          ],
+          "floorXZ": [
+            7.2211,
+            -4.7538
+          ],
+          "axis": "X",
+          "assumption": "marker Y=1.66"
+        },
+        {
+          "key": "D18",
+          "object": "right booth upper back crest",
+          "source": "1",
+          "pixel": [
+            540,
+            156
+          ],
+          "markerXYZ": [
+            7.269,
+            1.66,
+            -1.7462
+          ],
+          "floorXZ": [
+            7.269,
+            -1.7462
+          ],
+          "axis": "X",
+          "assumption": "marker Y=1.66"
+        },
+        {
+          "key": "D19",
+          "object": "right booth upper back crest",
+          "source": "1",
+          "pixel": [
+            665,
+            119
+          ],
+          "markerXYZ": [
+            10.7395,
+            1.66,
+            -3.5795
+          ],
+          "floorXZ": [
+            10.7395,
+            -3.5795
+          ],
+          "axis": "X",
+          "assumption": "marker Y=1.66"
+        },
+        {
+          "key": "D20",
+          "object": "right booth upper back crest",
+          "source": "1",
+          "pixel": [
+            682,
+            178
+          ],
+          "markerXYZ": [
+            10.6886,
+            1.66,
+            -0.7321
+          ],
+          "floorXZ": [
+            10.6886,
+            -0.7321
+          ],
+          "axis": "X",
+          "assumption": "marker Y=1.66"
+        },
+        {
+          "key": "D21",
+          "object": "stool seat, outer right",
+          "source": "1",
+          "pixel": [
+            647,
+            261
+          ],
+          "markerXYZ": [
+            9.5202,
+            0.99,
+            1.776
+          ],
+          "floorXZ": [
+            9.5202,
+            1.776
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D22",
+          "object": "stool seat, outer right",
+          "source": "1",
+          "pixel": [
+            653,
+            285
+          ],
+          "markerXYZ": [
+            9.5178,
+            0.99,
+            2.6823
+          ],
+          "floorXZ": [
+            9.5178,
+            2.6823
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D23",
+          "object": "stool seat, outer right",
+          "source": "1",
+          "pixel": [
+            663,
+            318
+          ],
+          "markerXYZ": [
+            9.5534,
+            0.99,
+            3.8565
+          ],
+          "floorXZ": [
+            9.5534,
+            3.8565
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.99"
+        },
+        {
+          "key": "D24",
+          "object": "side booth table top",
+          "source": "1",
+          "pixel": [
+            133,
+            375
+          ],
+          "markerXYZ": [
+            -1.7338,
+            1.16,
+            5.8948
+          ],
+          "floorXZ": [
+            -1.7338,
+            5.8948
+          ],
+          "axis": null,
+          "assumption": "marker Y=1.16"
+        },
+        {
+          "key": "D25",
+          "object": "side booth back crest (right cut off)",
+          "source": "1",
+          "pixel": [
+            47,
+            333
+          ],
+          "markerXYZ": [
+            -3.5918,
+            1.66,
+            5.1479
+          ],
+          "floorXZ": [
+            -3.5918,
+            5.1479
+          ],
+          "axis": null,
+          "assumption": "marker Y=1.66"
+        },
+        {
+          "key": "D26",
+          "object": "side booth back crest (right cut off)",
+          "source": "1",
+          "pixel": [
+            47,
+            425
+          ],
+          "markerXYZ": [
+            -2.9524,
+            1.66,
+            7.8488
+          ],
+          "floorXZ": [
+            -2.9524,
+            7.8488
+          ],
+          "axis": null,
+          "assumption": "marker Y=1.66"
+        },
+        {
+          "key": "D27",
+          "object": "side booth back crest (right cut off)",
+          "source": "1",
+          "pixel": [
+            805,
+            415
+          ],
+          "markerXYZ": [
+            11.5949,
+            1.66,
+            7.5774
+          ],
+          "floorXZ": [
+            11.5949,
+            7.5774
+          ],
+          "axis": null,
+          "assumption": "marker Y=1.66"
+        }
+      ],
+      "currentInteractive": [
+        [
+          "bun_station",
+          0,
+          1
+        ],
+        [
+          "grill",
+          0,
+          3
+        ],
+        [
+          "patty_source",
+          0,
+          5
+        ],
+        [
+          "grill",
+          0,
+          7
+        ],
+        [
+          "fryer",
+          7,
+          2
+        ],
+        [
+          "soda_dispenser",
+          7,
+          4
+        ],
+        [
+          "fryer",
+          7,
+          6
+        ],
+        [
+          "salad_station",
+          7,
+          8
+        ],
+        [
+          "hotplate",
+          1,
+          9
+        ],
+        [
+          "trash",
+          3,
+          9
+        ],
+        [
+          "serve_window",
+          1,
+          0
+        ],
+        [
+          "serve_window",
+          2,
+          0
+        ],
+        [
+          "serve_window",
+          5,
+          0
+        ],
+        [
+          "serve_window",
+          6,
+          0
+        ]
+      ],
+      "customerEvidence": {
+        "1": {
+          "observedChestX": [
+            454
+          ],
+          "visibleSlots": [
+            2
+          ],
+          "note": "One active patron visible; the far-left background figure near x383 is behind the queue."
+        },
+        "122": {
+          "observedChestX": [
+            65,
+            null,
+            224,
+            304
+          ],
+          "visibleSlots": [
+            0,
+            2,
+            3
+          ],
+          "note": "Emoji masks the second lane; 4-position fit, occupancy varies."
+        }
+      },
+      "variants": "Same layout for Normal/Pro/Versus. Replace salad_station with salad_transform in Pro only. Noon/phone sunset are presentation variants.",
+      "reachability": {
+        "connectedFloorCells": 48,
+        "allStationCellsHaveReachableCardinalNeighbour": true,
+        "retainExtraClassicSpawns": [
+          [
+            4,
+            4
+          ],
+          [
+            2,
+            4
+          ]
+        ],
+        "note": "Geometric BFS on proposal, not a runtime test of an unimplemented layout."
+      },
+      "decorNote": "1 is the least occluded seating plan. Carry world anchors to 122, do not invent a second grid for phone. Far booths can disappear behind order UI or crop. Objects use their own measured elevation; booth marker is upper back, not seat centre.",
+      "furnitureDelta": "Diner rear long-table XZ currently (0.22,-3.672); target top centre (-0.08,-3.90). Jukebox currently x=4.90, target base x=5.32. Align upper booth crests and stool seats in the overlays; do not place a second jukebox at the pedestal."
+    },
+    "sd_sushi": {
+      "grid": [
+        8,
+        10
+      ],
+      "clearAisleCells": {
+        "xInclusive": [
+          1,
+          6
+        ],
+        "rowInclusive": [
+          1,
+          8
+        ],
+        "worldXZ": [
+          1,
+          1,
+          7,
+          9
+        ]
+      },
+      "deck": {
+        "supportY": 0.972,
+        "outerXZ": [
+          [
+            -0.51,
+            -0.28
+          ],
+          [
+            8.4,
+            -0.28
+          ],
+          [
+            8.68,
+            10.55
+          ],
+          [
+            -0.73,
+            10.55
+          ]
+        ],
+        "innerXZ": [
+          [
+            1,
+            1
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            7,
+            9
+          ],
+          [
+            1,
+            9
+          ]
+        ],
+        "construction": "U-shaped working bank (left, near, right) plus thin far service sill. Fill every non-interactive perimeter cell with counter/collision; no visible four food pads at the back. Far and side edges from registered refs; near outer line clipped, inferred apron; crop is not a wall.",
+        "nearExtentEvidence": "Paper/wood apron still visible at y=394 in reference 5 (z=10.444). Keep the bin at the centred near apron; not a second row of boards and not an inaccessible new grid row."
+      },
+      "spawnCells": [
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          5,
+          4
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          7
+        ]
+      ],
+      "proposedStations": [
+        {
+          "key": "S1",
+          "type": "tea_pot",
+          "cell": [
+            0,
+            1
+          ],
+          "frontTowardAisle": "+X",
+          "supportXYZ": [
+            0.406,
+            0.972,
+            1.526
+          ],
+          "renderOffsetXZ": [
+            -0.094,
+            0.026
+          ],
+          "measured": {
+            "5": {
+              "supportPx": [
+                231,
+                186
+              ],
+              "invertedXYZ": [
+                0.3351,
+                0.972,
+                1.2352
+              ],
+              "reprojectedPx": [
+                232.33,
+                191.01
+              ],
+              "errorPx": 5.2
+            },
+            "121-versus": {
+              "supportPx": [
+                214,
+                165
+              ],
+              "invertedXYZ": [
+                0.4763,
+                0.972,
+                1.8177
+              ],
+              "reprojectedPx": [
+                212.79,
+                160.3
+              ],
+              "errorPx": 4.9
+            }
+          }
+        },
+        {
+          "key": "S2",
+          "type": "salmon_board",
+          "cell": [
+            0,
+            4
+          ],
+          "frontTowardAisle": "+X",
+          "supportXYZ": [
+            0.337,
+            0.972,
+            4.274
+          ],
+          "renderOffsetXZ": [
+            -0.163,
+            -0.226
+          ],
+          "measured": {
+            "5": {
+              "supportPx": [
+                220,
+                240
+              ],
+              "invertedXYZ": [
+                0.2869,
+                0.972,
+                4.1491
+              ],
+              "reprojectedPx": [
+                221.24,
+                242.52
+              ],
+              "errorPx": 2.8
+            },
+            "121-versus": {
+              "supportPx": [
+                204,
+                210
+              ],
+              "invertedXYZ": [
+                0.3868,
+                0.972,
+                4.3991
+              ],
+              "reprojectedPx": [
+                202.88,
+                207.67
+              ],
+              "errorPx": 2.6
+            }
+          }
+        },
+        {
+          "key": "S3",
+          "type": "omelette_board",
+          "cell": [
+            0,
+            6
+          ],
+          "frontTowardAisle": "+X",
+          "supportXYZ": [
+            0.457,
+            0.972,
+            6.269
+          ],
+          "renderOffsetXZ": [
+            -0.043,
+            -0.231
+          ],
+          "measured": {
+            "5": {
+              "supportPx": [
+                216,
+                282
+              ],
+              "invertedXYZ": [
+                0.383,
+                0.972,
+                6.1237
+              ],
+              "reprojectedPx": [
+                218.07,
+                285.29
+              ],
+              "errorPx": 3.9
+            },
+            "121-versus": {
+              "supportPx": [
+                202,
+                250
+              ],
+              "invertedXYZ": [
+                0.5312,
+                0.972,
+                6.4149
+              ],
+              "reprojectedPx": [
+                200.11,
+                246.94
+              ],
+              "errorPx": 3.6
+            }
+          }
+        },
+        {
+          "key": "S4",
+          "type": "nori_board",
+          "cell": [
+            0,
+            8
+          ],
+          "frontTowardAisle": "+X",
+          "supportXYZ": [
+            0.563,
+            0.972,
+            8.292
+          ],
+          "renderOffsetXZ": [
+            0.063,
+            -0.208
+          ],
+          "measured": {
+            "5": {
+              "supportPx": [
+                211,
+                332
+              ],
+              "invertedXYZ": [
+                0.4778,
+                0.972,
+                8.2027
+              ],
+              "reprojectedPx": [
+                213.84,
+                334.3
+              ],
+              "errorPx": 3.7
+            },
+            "121-versus": {
+              "supportPx": [
+                199,
+                294
+              ],
+              "invertedXYZ": [
+                0.6487,
+                0.972,
+                8.3817
+              ],
+              "reprojectedPx": [
+                196.41,
+                291.87
+              ],
+              "errorPx": 3.4
+            }
+          }
+        },
+        {
+          "key": "S5",
+          "type": "hotplate",
+          "cell": [
+            7,
+            2
+          ],
+          "frontTowardAisle": "-X",
+          "supportXYZ": [
+            7.501,
+            0.972,
+            2.025
+          ],
+          "renderOffsetXZ": [
+            0.001,
+            -0.475
+          ],
+          "measured": {
+            "5": {
+              "supportPx": [
+                453,
+                197
+              ],
+              "invertedXYZ": [
+                7.4763,
+                0.972,
+                1.8674
+              ],
+              "reprojectedPx": [
+                454.24,
+                199.8
+              ],
+              "errorPx": 3.1
+            },
+            "121-versus": {
+              "supportPx": [
+                414,
+                171
+              ],
+              "invertedXYZ": [
+                7.5247,
+                0.972,
+                2.1835
+              ],
+              "reprojectedPx": [
+                412.9,
+                168.39
+              ],
+              "errorPx": 2.8
+            }
+          }
+        },
+        {
+          "key": "S6",
+          "type": "hotplate",
+          "cell": [
+            7,
+            3
+          ],
+          "frontTowardAisle": "-X",
+          "supportXYZ": [
+            7.506,
+            0.972,
+            2.992
+          ],
+          "renderOffsetXZ": [
+            0.006,
+            -0.508
+          ],
+          "measured": {
+            "5": {
+              "supportPx": [
+                457,
+                215
+              ],
+              "invertedXYZ": [
+                7.5083,
+                0.972,
+                2.8577
+              ],
+              "reprojectedPx": [
+                457.34,
+                217.52
+              ],
+              "errorPx": 2.5
+            },
+            "121-versus": {
+              "supportPx": [
+                416,
+                187
+              ],
+              "invertedXYZ": [
+                7.5045,
+                0.972,
+                3.1253
+              ],
+              "reprojectedPx": [
+                415.67,
+                184.69
+              ],
+              "errorPx": 2.3
+            }
+          }
+        },
+        {
+          "key": "S7",
+          "type": "rice_cooker",
+          "cell": [
+            7,
+            5
+          ],
+          "frontTowardAisle": "-X",
+          "supportXYZ": [
+            7.623,
+            0.972,
+            5.127
+          ],
+          "renderOffsetXZ": [
+            0.123,
+            -0.373
+          ],
+          "measured": {
+            "5": {
+              "supportPx": [
+                468,
+                259
+              ],
+              "invertedXYZ": [
+                7.6155,
+                0.972,
+                5.0708
+              ],
+              "reprojectedPx": [
+                468.46,
+                260.19
+              ],
+              "errorPx": 1.3
+            },
+            "121-versus": {
+              "supportPx": [
+                426,
+                225
+              ],
+              "invertedXYZ": [
+                7.6296,
+                0.972,
+                5.183
+              ],
+              "reprojectedPx": [
+                425.61,
+                223.91
+              ],
+              "errorPx": 1.2
+            }
+          }
+        },
+        {
+          "key": "S8",
+          "type": "rice_cooker",
+          "cell": [
+            7,
+            7
+          ],
+          "frontTowardAisle": "-X",
+          "supportXYZ": [
+            7.574,
+            0.972,
+            7.35
+          ],
+          "renderOffsetXZ": [
+            0.074,
+            -0.15
+          ],
+          "measured": {
+            "5": {
+              "supportPx": [
+                475,
+                311
+              ],
+              "invertedXYZ": [
+                7.5633,
+                0.972,
+                7.3622
+              ],
+              "reprojectedPx": [
+                475.34,
+                310.7
+              ],
+              "errorPx": 0.5
+            },
+            "121-versus": {
+              "supportPx": [
+                432,
+                270
+              ],
+              "invertedXYZ": [
+                7.5841,
+                0.972,
+                7.3387
+              ],
+              "reprojectedPx": [
+                431.71,
+                270.25
+              ],
+              "errorPx": 0.4
+            }
+          }
+        },
+        {
+          "key": "S9",
+          "type": "trash",
+          "cell": [
+            4,
+            9
+          ],
+          "frontTowardAisle": "-Z",
+          "supportXYZ": [
+            4.181,
+            0.972,
+            9.695
+          ],
+          "renderOffsetXZ": [
+            -0.319,
+            0.195
+          ],
+          "measured": {
+            "5": {
+              "supportPx": [
+                350,
+                374
+              ],
+              "invertedXYZ": [
+                4.1509,
+                0.972,
+                9.7573
+              ],
+              "reprojectedPx": [
+                351.18,
+                372.23
+              ],
+              "errorPx": 2.1
+            },
+            "121-versus": {
+              "supportPx": [
+                321,
+                325
+              ],
+              "invertedXYZ": [
+                4.2107,
+                0.972,
+                9.6332
+              ],
+              "reprojectedPx": [
+                319.96,
+                326.6
+              ],
+              "errorPx": 1.9
+            }
+          }
+        },
+        {
+          "key": "W1",
+          "type": "serve_window",
+          "cell": [
+            1,
+            0
+          ],
+          "slotIndex": 0,
+          "frontTowardAisle": "+Z",
+          "supportXYZ": [
+            1.35,
+            0.972,
+            0.51
+          ],
+          "buyerFootXYZ": [
+            1.35,
+            0,
+            -0.65
+          ],
+          "buyerFaces": "+Z",
+          "note": "Continuous pass, invisible interaction zone, not a plated station. Use explicit buyer X; simulation currently derives it from cell.x+.5."
+        },
+        {
+          "key": "W2",
+          "type": "serve_window",
+          "cell": [
+            2,
+            0
+          ],
+          "slotIndex": 1,
+          "frontTowardAisle": "+Z",
+          "supportXYZ": [
+            3.16,
+            0.972,
+            0.51
+          ],
+          "buyerFootXYZ": [
+            3.16,
+            0,
+            -0.65
+          ],
+          "buyerFaces": "+Z",
+          "note": "Continuous pass, invisible interaction zone, not a plated station. Use explicit buyer X; simulation currently derives it from cell.x+.5."
+        },
+        {
+          "key": "W3",
+          "type": "serve_window",
+          "cell": [
+            5,
+            0
+          ],
+          "slotIndex": 2,
+          "frontTowardAisle": "+Z",
+          "supportXYZ": [
+            5.02,
+            0.972,
+            0.51
+          ],
+          "buyerFootXYZ": [
+            5.02,
+            0,
+            -0.65
+          ],
+          "buyerFaces": "+Z",
+          "note": "Continuous pass, invisible interaction zone, not a plated station. Use explicit buyer X; simulation currently derives it from cell.x+.5."
+        },
+        {
+          "key": "W4",
+          "type": "serve_window",
+          "cell": [
+            6,
+            0
+          ],
+          "slotIndex": 3,
+          "frontTowardAisle": "+Z",
+          "supportXYZ": [
+            6.58,
+            0.972,
+            0.51
+          ],
+          "buyerFootXYZ": [
+            6.58,
+            0,
+            -0.65
+          ],
+          "buyerFaces": "+Z",
+          "note": "Continuous pass, invisible interaction zone, not a plated station. Use explicit buyer X; simulation currently derives it from cell.x+.5."
+        }
+      ],
+      "decor": [
+        {
+          "key": "D1",
+          "object": "low table top",
+          "source": "5",
+          "pixel": [
+            86,
+            244
+          ],
+          "markerXYZ": [
+            -3.7889,
+            0.73,
+            4.0277
+          ],
+          "floorXZ": [
+            -3.7889,
+            4.0277
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.73"
+        },
+        {
+          "key": "D2",
+          "object": "low table top",
+          "source": "5",
+          "pixel": [
+            593,
+            246
+          ],
+          "markerXYZ": [
+            11.496,
+            0.73,
+            4.1273
+          ],
+          "floorXZ": [
+            11.496,
+            4.1273
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.73"
+        },
+        {
+          "key": "D3",
+          "object": "cushion centre on mat",
+          "source": "5",
+          "pixel": [
+            89,
+            287
+          ],
+          "markerXYZ": [
+            -3.492,
+            0.16,
+            5.3652
+          ],
+          "floorXZ": [
+            -3.492,
+            5.3652
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.16"
+        },
+        {
+          "key": "D4",
+          "object": "cushion centre on mat",
+          "source": "5",
+          "pixel": [
+            151,
+            262
+          ],
+          "markerXYZ": [
+            -1.8657,
+            0.16,
+            4.1802
+          ],
+          "floorXZ": [
+            -1.8657,
+            4.1802
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.16"
+        },
+        {
+          "key": "D5",
+          "object": "cushion centre on mat",
+          "source": "5",
+          "pixel": [
+            532,
+            265
+          ],
+          "markerXYZ": [
+            9.6902,
+            0.16,
+            4.3267
+          ],
+          "floorXZ": [
+            9.6902,
+            4.3267
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.16"
+        },
+        {
+          "key": "D6",
+          "object": "cushion centre on mat",
+          "source": "5",
+          "pixel": [
+            609,
+            286
+          ],
+          "markerXYZ": [
+            11.7962,
+            0.16,
+            5.3193
+          ],
+          "floorXZ": [
+            11.7962,
+            5.3193
+          ],
+          "axis": null,
+          "assumption": "marker Y=0.16"
+        },
+        {
+          "key": "D7",
+          "object": "shelf lower lip midpoint",
+          "source": "5",
+          "pixel": [
+            150,
+            130
+          ],
+          "markerXYZ": [
+            -2.4783,
+            2.0,
+            -0.5934
+          ],
+          "floorXZ": [
+            -2.4783,
+            -0.5934
+          ],
+          "axis": "X",
+          "assumption": "marker Y=2.0"
+        },
+        {
+          "key": "D8",
+          "object": "shelf lower lip midpoint",
+          "source": "5",
+          "pixel": [
+            522,
+            122
+          ],
+          "markerXYZ": [
+            10.0252,
+            2.0,
+            -1.1274
+          ],
+          "floorXZ": [
+            10.0252,
+            -1.1274
+          ],
+          "axis": "X",
+          "assumption": "marker Y=2.0"
+        },
+        {
+          "key": "D9",
+          "object": "midpoint of service opening sill",
+          "source": "5",
+          "pixel": [
+            336,
+            153
+          ],
+          "markerXYZ": [
+            3.7267,
+            0.972,
+            -0.7966
+          ],
+          "floorXZ": [
+            3.7267,
+            -0.7966
+          ],
+          "axis": "X",
+          "assumption": "marker Y=0.972"
+        },
+        {
+          "key": "D10",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            86,
+            99
+          ],
+          "markerXYZ": [
+            -5.318,
+            1.59,
+            -3.5
+          ],
+          "floorXZ": [
+            -5.318,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D11",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            130,
+            79
+          ],
+          "markerXYZ": [
+            -3.628,
+            2.398,
+            -3.5
+          ],
+          "floorXZ": [
+            -3.628,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D12",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            174,
+            62
+          ],
+          "markerXYZ": [
+            -1.993,
+            3.068,
+            -3.5
+          ],
+          "floorXZ": [
+            -1.993,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D13",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            230,
+            36
+          ],
+          "markerXYZ": [
+            0.048,
+            4.064,
+            -3.5
+          ],
+          "floorXZ": [
+            0.048,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D14",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            267,
+            52
+          ],
+          "markerXYZ": [
+            1.303,
+            3.455,
+            -3.5
+          ],
+          "floorXZ": [
+            1.303,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D15",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            308,
+            60
+          ],
+          "markerXYZ": [
+            2.732,
+            3.145,
+            -3.5
+          ],
+          "floorXZ": [
+            2.732,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D16",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            358,
+            63
+          ],
+          "markerXYZ": [
+            4.494,
+            3.028,
+            -3.5
+          ],
+          "floorXZ": [
+            4.494,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D17",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            404,
+            57
+          ],
+          "markerXYZ": [
+            6.108,
+            3.262,
+            -3.5
+          ],
+          "floorXZ": [
+            6.108,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D18",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            445,
+            46
+          ],
+          "markerXYZ": [
+            7.524,
+            3.685,
+            -3.5
+          ],
+          "floorXZ": [
+            7.524,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D19",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            538,
+            59
+          ],
+          "markerXYZ": [
+            10.825,
+            3.184,
+            -3.5
+          ],
+          "floorXZ": [
+            10.825,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D20",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            579,
+            85
+          ],
+          "markerXYZ": [
+            12.409,
+            2.158,
+            -3.5
+          ],
+          "floorXZ": [
+            12.409,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D21",
+          "object": "day visible paper lamp centre",
+          "source": "5",
+          "pixel": [
+            623,
+            99
+          ],
+          "markerXYZ": [
+            14.076,
+            1.59,
+            -3.5
+          ],
+          "floorXZ": [
+            14.076,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D22",
+          "object": "day vertical hanging sign (not a serving target)",
+          "source": "5",
+          "pixel": [
+            212,
+            26
+          ],
+          "markerXYZ": [
+            -0.586,
+            4.321,
+            -3.76
+          ],
+          "floorXZ": [
+            -0.586,
+            -3.76
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.76; inferred height"
+        },
+        {
+          "key": "D23",
+          "object": "day vertical hanging sign (not a serving target)",
+          "source": "5",
+          "pixel": [
+            480,
+            30
+          ],
+          "markerXYZ": [
+            8.737,
+            4.171,
+            -3.76
+          ],
+          "floorXZ": [
+            8.737,
+            -3.76
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.76; inferred height"
+        },
+        {
+          "key": "D24",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            86,
+            81
+          ],
+          "markerXYZ": [
+            -5.131,
+            1.354,
+            -3.5
+          ],
+          "floorXZ": [
+            -5.131,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D25",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            128,
+            67
+          ],
+          "markerXYZ": [
+            -3.366,
+            1.99,
+            -3.5
+          ],
+          "floorXZ": [
+            -3.366,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D26",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            167,
+            52
+          ],
+          "markerXYZ": [
+            -1.751,
+            2.656,
+            -3.5
+          ],
+          "floorXZ": [
+            -1.751,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D27",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            208,
+            42
+          ],
+          "markerXYZ": [
+            -0.111,
+            3.091,
+            -3.5
+          ],
+          "floorXZ": [
+            -0.111,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D28",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            246,
+            50
+          ],
+          "markerXYZ": [
+            1.354,
+            2.743,
+            -3.5
+          ],
+          "floorXZ": [
+            1.354,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D29",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            285,
+            50
+          ],
+          "markerXYZ": [
+            2.883,
+            2.743,
+            -3.5
+          ],
+          "floorXZ": [
+            2.883,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D30",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            331,
+            51
+          ],
+          "markerXYZ": [
+            4.686,
+            2.699,
+            -3.5
+          ],
+          "floorXZ": [
+            4.686,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D31",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            368,
+            49
+          ],
+          "markerXYZ": [
+            6.135,
+            2.787,
+            -3.5
+          ],
+          "floorXZ": [
+            6.135,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D32",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            405,
+            44
+          ],
+          "markerXYZ": [
+            7.571,
+            3.005,
+            -3.5
+          ],
+          "floorXZ": [
+            7.571,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D33",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            459,
+            58
+          ],
+          "markerXYZ": [
+            9.738,
+            2.391,
+            -3.5
+          ],
+          "floorXZ": [
+            9.738,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D34",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            487,
+            60
+          ],
+          "markerXYZ": [
+            10.852,
+            2.302,
+            -3.5
+          ],
+          "floorXZ": [
+            10.852,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D35",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            521,
+            70
+          ],
+          "markerXYZ": [
+            12.258,
+            1.855,
+            -3.5
+          ],
+          "floorXZ": [
+            12.258,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        },
+        {
+          "key": "D36",
+          "object": "night visible paper lamp centre",
+          "source": "121-versus",
+          "pixel": [
+            562,
+            87
+          ],
+          "markerXYZ": [
+            14.02,
+            1.077,
+            -3.5
+          ],
+          "floorXZ": [
+            14.02,
+            -3.5
+          ],
+          "axis": null,
+          "assumption": "string plane Z=-3.5; inferred height"
+        }
+      ],
+      "currentInteractive": [
+        [
+          "salmon_board",
+          0,
+          1
+        ],
+        [
+          "rice_cooker",
+          0,
+          3
+        ],
+        [
+          "omelette_board",
+          0,
+          5
+        ],
+        [
+          "rice_cooker",
+          0,
+          7
+        ],
+        [
+          "nori_board",
+          7,
+          2
+        ],
+        [
+          "tea_pot",
+          7,
+          4
+        ],
+        [
+          "hotplate",
+          7,
+          6
+        ],
+        [
+          "hotplate",
+          1,
+          9
+        ],
+        [
+          "trash",
+          3,
+          9
+        ],
+        [
+          "serve_window",
+          1,
+          0
+        ],
+        [
+          "serve_window",
+          2,
+          0
+        ],
+        [
+          "serve_window",
+          5,
+          0
+        ],
+        [
+          "serve_window",
+          6,
+          0
+        ]
+      ],
+      "customerEvidence": {
+        "5": {
+          "observedChestX": [
+            318,
+            421
+          ],
+          "visibleSlots": [
+            1,
+            3
+          ]
+        },
+        "121-versus": {
+          "observedChestX": [
+            242,
+            292,
+            340,
+            383
+          ],
+          "visibleSlots": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "note": "Left buyer partially occluded by chef; do not place the two large foreground portraits."
+        }
+      },
+      "variants": "Score Attack day and shared Versus night use one station layout. Shared versus uses one kitchen, never mirrored. 1280x720 uses same normalized camera as small; no independent wide ref.",
+      "reachability": {
+        "connectedFloorCells": 48,
+        "allStationCellsHaveReachableCardinalNeighbour": true,
+        "retainExtraClassicSpawns": [
+          [
+            4,
+            4
+          ],
+          [
+            2,
+            4
+          ]
+        ],
+        "note": "Geometric BFS on proposal, not a runtime test of an unimplemented layout."
+      },
+      "decorNote": "Table/cushion group from daytime, shared with night where portraits occlude it. Four clearly visible cushions; no invented rear cushions. Lamps: one visible festoon with rising sides, inferred cord depth. Some positions at the crest are obscured by score/signs. Do not infer extra rows behind opaque HUD.",
+      "furnitureDelta": "Current buildSushiRoom day low-table roots: (-2.90,2.55) and (10.90,4.95) in XZ, staggered by 2.40 along the aisle. Target top centres: (-3.79,4.03) and (11.50,4.13), roughly abreast. Move attached cushions/platform together before judging individual cushion offsets."
+    }
+  },
+  "sourceGeometryChecks": {
+    "1": {
+      "innerLipPickedPx": [
+        [
+          285,
+          243
+        ],
+        [
+          535,
+          243
+        ],
+        [
+          253,
+          497
+        ],
+        [
+          568,
+          497
+        ]
+      ],
+      "innerLipProjectedPx": [
+        [
+          285.5,
+          242.0
+        ],
+        [
+          536.5,
+          242.0
+        ],
+        [
+          250.58,
+          495.0
+        ],
+        [
+          571.42,
+          495.0
+        ]
+      ],
+      "maxCornerResidualPx": 4.0
+    },
+    "122": {
+      "innerLipPickedPx": [
+        [
+          75,
+          398
+        ],
+        [
+          294,
+          398
+        ],
+        [
+          52,
+          724
+        ],
+        [
+          313,
+          724
+        ]
+      ],
+      "innerLipProjectedPx": [
+        [
+          76.5,
+          399.0
+        ],
+        [
+          296.5,
+          399.0
+        ],
+        [
+          53.5,
+          722.0
+        ],
+        [
+          319.5,
+          722.0
+        ]
+      ],
+      "maxCornerResidualPx": 6.8
+    },
+    "5": {
+      "innerLipPickedPx": [
+        [
+          254,
+          182
+        ],
+        [
+          431,
+          182
+        ],
+        [
+          229,
+          354
+        ],
+        [
+          456,
+          354
+        ]
+      ],
+      "innerLipProjectedPx": [
+        [
+          252.07,
+          182.0
+        ],
+        [
+          435.93,
+          182.0
+        ],
+        [
+          227.73,
+          353.0
+        ],
+        [
+          460.27,
+          353.0
+        ]
+      ],
+      "maxCornerResidualPx": 4.9
+    },
+    "121-versus": {
+      "innerLipPickedPx": [
+        [
+          236,
+          154
+        ],
+        [
+          399,
+          154
+        ],
+        [
+          214,
+          311
+        ],
+        [
+          410,
+          311
+        ]
+      ],
+      "innerLipProjectedPx": [
+        [
+          230.58,
+          152.0
+        ],
+        [
+          396.42,
+          152.0
+        ],
+        [
+          208.94,
+          309.0
+        ],
+        [
+          418.06,
+          309.0
+        ]
+      ],
+      "maxCornerResidualPx": 8.3
+    }
+  },
+  "review": "Stage placement handoff only. No changes to shared data, campaign, sd_happy, sd_waffle or Discord."
+}

@@ -22,14 +22,14 @@ function advance(sim, seconds) {
   for (let i = 0; i < steps; i++) sim.step(TICK_DT);
 }
 
-test('Campaign defines exactly 120 unique levels across 10 culinary worlds (12 levels per world, 360★)', () => {
+test('Campaign contains the original three circuits and two selectable Festival shifts, worth 366 stars', () => {
   assert.equal(WORLDS.length, 10);
-  assert.equal(LEVELS.length, 120);
-  assert.equal(MAX_CAMPAIGN_STARS, 360);
+  assert.equal(LEVELS.length, 122);
+  assert.equal(MAX_CAMPAIGN_STARS, 366);
 
   const ids = new Set();
   const names = new Set();
-  const tierCounts = { tour: 0, pro: 0, master: 0 };
+  const tierCounts = { tour: 0, pro: 0, master: 0, festival: 0 };
 
   LEVELS.forEach((lv, idx) => {
     assert.equal(lv.number, idx + 1, `Level index ${idx} should have number ${idx + 1}`);
@@ -65,7 +65,8 @@ test('Campaign defines exactly 120 unique levels across 10 culinary worlds (12 l
 
   for (const w of WORLDS) {
     const worldLevels = getLevelsByWorld(w.id);
-    assert.equal(worldLevels.length, 12, `World ${w.id} should have exactly 12 levels (4 Tour + 4 Pro + 4 Master)`);
+    assert.equal(worldLevels.filter(l => l.tier !== 'festival').length, 12);
+    assert.equal(worldLevels.length, ['burger_diner','sushi_bar'].includes(w.id) ? 13 : 12);
   }
 
   // Verify original 20 levels preserved intact
@@ -73,7 +74,10 @@ test('Campaign defines exactly 120 unique levels across 10 culinary worlds (12 l
   assert.equal(getLevelById(20)?.id, 'lv20_grand_finale');
   assert.equal(getNextLevel('lv20_grand_finale')?.number, 21);
   assert.equal(getNextLevel('lv119_aurora_gelato_palace')?.number, 120);
-  assert.equal(getNextLevel('lv120_grand_discord_showdown'), null);
+  assert.deepEqual(getLevelsByFilter({tier:'festival'}).map(l=>l.name), ['Lantern Night Market','Sunset Grill']);
+  assert.equal(getNextLevel('lv120_grand_discord_showdown')?.number, 121);
+  assert.equal(getNextLevel('lv121_lantern_night_market')?.number, 122);
+  assert.equal(getNextLevel('lv122_sunset_grill'), null);
 
   // Verify Lobby filter helper
   assert.equal(getLevelsByFilter({ worldId: 'ramen_house', tier: 'pro' }).length, 4);
@@ -81,14 +85,43 @@ test('Campaign defines exactly 120 unique levels across 10 culinary worlds (12 l
   assert.equal(getLevelsByFilter({ search: 'Tonkotsu' }).length, 1);
 });
 
-test('All 120 levels build valid Co-op and mirrored Versus layouts with full BFS reachability', () => {
+test('Festival shifts expose their own kitchens and equipment in both modes', () => {
+  const sunset = getLevelById('lv122_sunset_grill');
+  const market = getLevelById('lv121_lantern_night_market');
+  assert.equal(sunset.setting, 'sunset_grill');
+  assert.equal(market.setting, 'night_market');
+  for (const versus of [false, true]) {
+    const diner = buildKitchenLayout(sunset.restaurantId, versus, sunset.layout);
+    const sushi = buildKitchenLayout(market.restaurantId, versus, market.layout);
+    const count = (layout, type) => layout.stations.filter(s => s.type === type).length;
+    const copies = versus ? 2 : 1;
+    assert.equal(count(diner, 'grill'), 2 * copies);
+    assert.equal(count(diner, 'fryer'), 2 * copies);
+    assert.equal(count(diner, 'serve_window'), 4 * copies);
+    assert.ok(count(sushi, 'rice_cooker') >= 2 * copies);
+    assert.ok(count(sushi, 'chopping_board') >= copies);
+  }
+});
+
+test('All campaign levels build valid Co-op and mirrored Versus layouts with full BFS reachability', () => {
   const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
   const diag = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 
   for (const lv of LEVELS) {
     const coop = buildKitchenLayout(lv.restaurantId, false, lv.layout);
-    assert.equal(coop.width, 11);
-    assert.equal(coop.height, 7);
+    const compact = ['lv1_diner_opening', 'lv5_bamboo_counter', 'lv121_lantern_night_market', 'lv122_sunset_grill'].includes(lv.id);
+    assert.equal(coop.width, compact ? 8 : 11);
+    assert.equal(coop.height, compact ? 10 : 7);
+    if (lv.tier !== 'master') {
+      assert.ok(coop.stations.every(s => s.x === 0 || s.y === 0 ||
+        s.x === coop.width - 1 || s.y === coop.height - 1), lv.name + ' must have an open central aisle');
+      const versus = buildKitchenLayout(lv.restaurantId, true, lv.layout);
+      for (const st of versus.stations.filter(s => s.team === 'red' || s.team === 'blue')) {
+        const x = st.team === 'blue' ? st.x - coop.width - 1 : st.x;
+        assert.ok(x === 0 || x === coop.width-1 || st.y === 0 || st.y === coop.height-1,
+          lv.name + ' must also leave both teams’ aisles open');
+      }
+    }
     assert.equal(coop.spawns.coop.length, 8, `${lv.id} should provide 8 walkable spawns`);
 
     // Build occupancy grid
@@ -134,7 +167,7 @@ test('All 120 levels build valid Co-op and mirrored Versus layouts with full BFS
     // Every interactive station (non-corner, non-pillar, non-divider) must be reachable!
     for (const st of coop.stations) {
       if (st.type === 'divider' || st.type === 'pillar') continue;
-      const isCorner = (st.x === 0 || st.x === 10) && (st.y === 0 || st.y === 6);
+      const isCorner = (st.x === 0 || st.x === coop.width-1) && (st.y === 0 || st.y === coop.height-1);
       const cardinalReach = dirs.some(([dx, dy]) => visited.has(`${st.x + dx},${st.y + dy}`));
       const diagReach = diag.some(([dx, dy]) => visited.has(`${st.x + dx},${st.y + dy}`));
       if (isCorner) {
@@ -146,8 +179,13 @@ test('All 120 levels build valid Co-op and mirrored Versus layouts with full BFS
 
     // Verify mirrored Versus layout parity
     const vs = buildKitchenLayout(lv.restaurantId, true, lv.layout);
-    assert.equal(vs.width, 23);
-    assert.equal(vs.height, 7);
+    assert.equal(vs.width, coop.width * 2 + 1);
+    assert.equal(vs.height, coop.height);
+    for (const [team, slots] of Object.entries(vs.servingSlots)) {
+      assert.equal(slots.length, 4);
+      for (const slot of slots) assert.ok(vs.stations.some(s => s.team === team &&
+        s.type === 'serve_window' && s.x === slot.x && s.y === slot.y && s.slotIndex === slot.slotIndex));
+    }
     const redCount = vs.stations.filter((s) => s.team === 'red').length;
     const blueCount = vs.stations.filter((s) => s.team === 'blue').length;
     assert.equal(redCount, blueCount, `${lv.id} Versus kitchens must be strictly mirrored`);
@@ -201,11 +239,11 @@ test('Combination graphs cover Taco Cantina plus all 5 new culinary worlds (Rame
   assert.equal(combineItems(cb, 'sliced_strawberry'), 'grand_banana_split');
 });
 
-test('All 120 levels restrict orders to their level menu and are playable by AI Sous-Chef', () => {
+test('All campaign levels restrict orders to their level menu and are playable by AI Sous-Chef', () => {
   for (const lv of LEVELS) {
     const sim = new ChefShowdownSim({
       levelId: lv.id,
-      mode: 'showdown_classic',
+      mode: 'coop_rush',
       duration: 50,
       aiHelper: true,
       seed: 1000 + lv.number,
@@ -235,6 +273,59 @@ test('All 120 levels restrict orders to their level menu and are playable by AI 
     assert.equal(snap.levelTier, lv.tier);
     assert.equal(snap.levelModifier.id, lv.modifier);
   }
+});
+
+// Longest stretch of play with no dish served anywhere (the AI is the only chef working)
+function longestServeGap(sim, seconds) {
+  let served = 0;
+  let lastAt = 0;
+  let longest = 0;
+  let t = 0;
+  const steps = Math.ceil(seconds / TICK_DT);
+  for (let i = 0; i < steps && sim.phase !== 'finished'; i++) {
+    sim.step(TICK_DT);
+    t += TICK_DT;
+    if (sim.phase !== 'playing') {
+      lastAt = t;
+      continue;
+    }
+    const now = Object.values(sim.teams).reduce((sum, team) => sum + team.dishesServed, 0);
+    if (now !== served) {
+      served = now;
+      lastAt = t;
+    }
+    longest = Math.max(longest, t - lastAt);
+  }
+  return { longest, served };
+}
+
+test('AI chefs never stall on any level: Sous-Chef, mirrored Versus rival and opposing-side rival', () => {
+  // Before the fix 19 of 122 levels went 45+ s without a dish (Lantern Night Market: 120+ s),
+  // with counters full of partial rolls and fresh nori nobody had ordered.
+  const MAX_GAP = 45;
+  const runs = [
+    { mode: 'coop_rush', seconds: 150, players: [{ id: 'human', name: 'Idle' }], aiHelper: true },
+    { mode: 'versus', seconds: 150, players: [{ id: 'human', name: 'Idle', team: 'red' }] },
+    { mode: 'versus', seconds: 105, players: [{ id: 'human', name: 'Idle', team: 'blue' }] },
+  ];
+  const stalls = [];
+  for (const run of runs) {
+    for (const lv of LEVELS) {
+      const sim = new ChefShowdownSim({
+        levelId: lv.id,
+        mode: run.mode,
+        duration: run.seconds,
+        aiHelper: run.aiHelper,
+        seed: 1000 + lv.number,
+        players: run.players,
+      });
+      const { longest, served } = longestServeGap(sim, run.seconds);
+      if (longest > MAX_GAP || served < 4) {
+        stalls.push(`${run.mode} L${lv.number} ${lv.id}: ${served} served, longest gap ${longest.toFixed(1)} s`);
+      }
+    }
+  }
+  assert.deepEqual(stalls, []);
 });
 
 test('computeStarsForLevel accurately evaluates 0 to 3 stars across Tour, Pro, and Master levels', () => {

@@ -1,6 +1,6 @@
 # 🍳 Chef Showdown — Discord Activity & Multiplayer 3D Cooking Game
 
-An authentic, high-craft recreation of Discord's beloved **Chef Showdown** (originally by Mojiworks) built for fun solo play, browser play with friends, and native **Discord Activities** inside Voice Channels — featuring **120 handcrafted levels across 10 culinary worlds (`360★`)**!
+A 3D cooking game for solo play, browser multiplayer, and Discord Activities in voice channels. The campaign has **122 levels across 10 restaurants (`366★`)**!
 
 ## ✨ Authentic Discord Chef Showdown Gameplay
 
@@ -24,9 +24,9 @@ Unlike Overcooked's manual plate-juggling and rigid button mashing, this edition
 
 ---
 
-## 🌍 120-Level Campaign across 10 Culinary Worlds (`360★` Total)
+## 🌍 122-Level Campaign across 10 Culinary Worlds (`366★` Total)
 
-Explore **3 progressive campaign tiers** with **16 distinct kitchen map architectures** and **8 Discord Chef Showdown shift modifiers** (`Classic Shift`, `⚡ Turbo Service`, `👑 VIP Gala`, `🔥 Dinner Rush`, `💰 Big Tippers`, `🎯 Fever Express`, `🌶️ Double Heat`, `🏆 Showdown Crown`):
+Explore three campaign circuits and two Festival shifts with connected worktops and **8 Discord Chef Showdown shift modifiers** (`Classic Shift`, `⚡ Turbo Service`, `👑 VIP Gala`, `🔥 Dinner Rush`, `💰 Big Tippers`, `🎯 Fever Express`, `🌶️ Double Heat`, `🏆 Showdown Crown`):
 
 | # | Culinary World | Tour (Lv 1–40) | Pro (Lv 41–80) | Master (Lv 81–120) | Signature Appliances & Dishes |
 | :-: | :--- | :---: | :---: | :---: | :--- |
@@ -42,6 +42,8 @@ Explore **3 progressive campaign tiers** with **16 distinct kitchen map architec
 | 10 | **Gelato Parlor** *(New)* | Lv 37–40 | Lv 77–80 | Lv 117–120 | Gelato Churners, Shake Blender • Sprinkle Cone, Grand Banana Split |
 
 ---
+
+Select **Festival** in the lobby to play **Lv 121 Lantern Night Market**, a sushi shift with awning-covered stalls and two perimeter rice cookers, or **Lv 122 Sunset Grill**, a burger shift with two grills and two fryers. World Tour, Pro Circuit, and both Festival shifts leave the center walkable. Master Gauntlet introduces interior islands. The regular Sushi Bar levels use cedar furnishings, tatami dining areas, and a slate kitchen floor.
 
 ## 🚀 Quick Start (Play Locally or With Friends)
 
@@ -78,10 +80,25 @@ npm run dev
 
 ---
 
+## 🔓 Unlocking Stages Early (admin)
+
+Stages open with Server XP. To open them early for one Discord server, set `SHOWDOWN_ADMIN_TOKEN` to a long random value in `.env` and restart the server. Blank means the admin API is off (404). [Ice Cream](https://github.com/achitaan/ice-cream) drives it with `/showdown unlock`.
+
+| Request (`Authorization: Bearer <token>`) | Effect |
+|---|---|
+| `GET /api/admin/unlocks?guildId=<id>` | Server XP, current override and every stage's state |
+| `POST /api/admin/unlocks` `{"guildId","action":"unlock_all"}` | Open every stage |
+| `POST /api/admin/unlocks` `{"guildId","action":"unlock","stageIds":["vs_happy"]}` | Open these stages as well |
+| `POST /api/admin/unlocks` `{"guildId","action":"reset"}` | Back to the XP ladder |
+
+Overrides are saved with the XP in `server/data/progression.json`, never change XP, and show in the lobby as **Unlocked by Ice Cream**. Matches on a stage that only an override opens are tagged `unlockBypass: true` on the leaderboard. Send the token over HTTPS only (or localhost).
+
+---
+
 ## 🧪 Running Automated Tests
 
 ```bash
 npm test
 ```
 
-Audits all **120 campaign levels** (unique names/IDs, 10 worlds, 3 tiers, zero station overlaps, 100% BFS floor & station reachability, mirrored Versus parity, AI Sous-Chef playability across every single level), all **Discord Chef Showdown** mechanics (3-heart Classic strikes, Instant Auto-Combine, Auto-Prep chopping, Double-Serve bonus, Showtime Fever, Top Chef Podium), and live WebSocket multiplayer rooms.
+Audits all **122 campaign levels** (unique names/IDs, 10 worlds, 4 tiers, zero station overlaps, 100% BFS floor & station reachability, mirrored Versus parity, AI Sous-Chef playability across every single level), all **Discord Chef Showdown** mechanics (3-heart Classic strikes, Instant Auto-Combine, Auto-Prep chopping, Double-Serve bonus, Showtime Fever, Top Chef Podium), and live WebSocket multiplayer rooms.
