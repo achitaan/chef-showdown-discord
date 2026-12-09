@@ -101,6 +101,27 @@ const audio = new AudioEngine();
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 window.addEventListener('keydown', () => audio.unlock(), { once: true });
 
+// Chef Showdown stage machines: what each one is called and what it makes, so the hover
+// label names the actual machine instead of "Counter".
+const STAGE_MACHINES = {
+  gen_soda: ['Soda Fountain', 'soda'], soda_dispenser: ['Soda Fountain', 'soda'],
+  gen_milkshake: ['Milkshake Blender', 'milkshake'], gen_rootbeer: ['Root Beer Keg', 'root_beer'],
+  gen_coffee: ['Coffee Machine', 'coffee'], gen_drink: ['Soft Drink Dispenser', 'soft_drink'],
+  gen_aguafresca: ['Agua Fresca Dispenser', 'agua_fresca'], tea_pot: ['Matcha Teapot', 'matcha_tea'],
+  choc_heater: ['Hot Chocolate Pot', 'hot_chocolate'],
+};
+const STAGE_BOARDS = {
+  bun_station: ['Bun Station', 'cooked_patty', 'classic_burger'],
+  salad_transform: ['Salad Station', 'classic_burger', 'salad_burger'],
+  salmon_board: ['Salmon Board', 'sushi_rice', 'salmon_nigiri'],
+  omelette_board: ['Omelette Board', 'sushi_rice', 'omelette_rice'],
+  nori_board: ['Nori Board', 'omelette_rice', 'omelette_sushi'],
+  topping_station: ['Whipped Cream & Sprinkles', 'plain_waffle', 'waffle_cream'],
+  syrup_station: ['Maple Syrup', 'plain_waffle', 'maple_waffle'],
+  marshmallow_station: ['Marshmallows', 'hot_chocolate', 'marshmallow_chocolate'],
+};
+const itemName = (id) => ITEMS[id]?.name || ITEMS[id]?.short || id;
+
 // Compute smart context tooltip for whatever 3D station the player hovers over
 function describeHoverTarget(hit) {
   const st = appState.gameState;
@@ -124,6 +145,20 @@ function describeHoverTarget(hit) {
   else if (station.type === 'serve_window') label = '🔔 Serve Order';
   else if (station.type === 'trash') label = '🗑️ Trash Item';
   else if (station.type === 'extinguisher_stand') label = '🧯 Fire Extinguisher';
+  else if (STAGE_MACHINES[station.type]) {
+    const [name, makes] = STAGE_MACHINES[station.type];
+    if (station.state === 'done' && station.item) label = `✓ Grab ${itemName(station.item)}`;
+    else if (station.state === 'brewing' || station.state === 'cooking') label = `${name}: making ${itemName(makes)}…`;
+    else if (station.state === 'burnt' || station.state === 'awaiting_trash') label = `💀 ${name}: clear it`;
+    else label = `${name} · makes ${itemName(makes)}`;
+  } else if (STAGE_BOARDS[station.type]) {
+    const [name, input, output] = STAGE_BOARDS[station.type];
+    label = `${name} · ${itemName(input)} → ${itemName(output)}`;
+  } else if (station.type === 'patty_source') label = 'Grab Raw Patty';
+  else if (station.type === 'salad_station') label = 'Grab Salad';
+  else if (station.type === 'hotplate') {
+    label = station.item ? `Hot Plate · ${itemName(station.item)}` : 'Hot Plate · set food down to keep it warm';
+  }
   else if (station.type === 'chopping_board') {
     label = station.item ? `🔪 ${ITEMS[station.item]?.short} (2x Boost!)` : '🔪 Auto-Prep Board';
   } else if (DRINK_STATIONS[station.type]) {
