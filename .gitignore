@@ -1,6 +1,9 @@
 node_modules/
 client/dist/
+__pycache__/
 .env
 server/data/leaderboard.json
+server/data/progression.json
+server/data/progression.json.*
 *.log
 .DS_Store

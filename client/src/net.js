@@ -1,6 +1,18 @@
 import { apiBasePath } from './discord.js';
 import { TICK_RATE, TICK_DT } from '@shared/constants.js';
 import { ChefShowdownSim } from '@shared/simulation.js';
+import { isShowdownMode, isStageUnlocked, matchXp, playerLevel, serverPass } from '@shared/showdownStages.js';
+
+// This is an offline practice pass, not a way to submit XP to a Discord guild.
+const practiceKey = 'chef-showdown:practice-xp';
+function webPlayerKey() {
+  let id = localStorage.getItem('chef-showdown:player');
+  if (!id) {
+    id = `web:${crypto.randomUUID()}`;
+    localStorage.setItem('chef-showdown:player',id);
+  }
+  return id;
+}
 
 export class NetworkClient {
   constructor(callbacks = {}) {
@@ -16,7 +28,16 @@ export class NetworkClient {
     this.localTimer = null;
     this.localRecorded = false;
     this.reconnectTimer = null;
+    this.pingTimer = null;
+    this.connectTimer = null;
     this.joinRequest = null;
+  }
+
+  _stopTimers() {
+    clearInterval(this.pingTimer);
+    this.pingTimer = null;
+    clearTimeout(this.connectTimer);
+    this.connectTimer = null;
   }
 
   connect() {
@@ -31,13 +52,33 @@ export class NetworkClient {
     } catch {
       this.connected = false;
       this.cb.onConnectionChange?.(false);
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = setTimeout(() => this.connect(), 2000);
       return;
     }
 
-    this.ws.onopen = () => {
+    const ws = this.ws;
+    clearTimeout(this.connectTimer);
+    // Don't stay stuck in CONNECTING forever if a Cloudflare tunnel edge blips
+    this.connectTimer = setTimeout(() => {
+      if (ws.readyState === WebSocket.CONNECTING) {
+        try { ws.close(); } catch {}
+      }
+    }, 8000);
+
+    ws.onopen = () => {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
       this.connected = true;
       this.cb.onConnectionChange?.(true);
       if (this.joinRequest) this.send(this.joinRequest);
+      // Keep the WebSocket warm through Cloudflare HTTP/2 tunnels
+      clearInterval(this.pingTimer);
+      this.pingTimer = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+        }
+      }, 20000);
     };
 
     this.ws.onmessage = (evt) => {
@@ -77,7 +118,9 @@ export class NetworkClient {
       }
     };
 
-    this.ws.onclose = () => {
+    ws.onclose = () => {
+      this._stopTimers();
+      if (this.ws === ws) this.ws = null;
       this.connected = false;
       if (this.roomCode) {
         this.roomCode = null;
@@ -85,10 +128,10 @@ export class NetworkClient {
       }
       this.cb.onConnectionChange?.(false);
       clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = setTimeout(() => this.connect(), 2500);
+      this.reconnectTimer = setTimeout(() => this.connect(), 1500);
     };
 
-    this.ws.onerror = () => {
+    ws.onerror = () => {
       // handled in onclose
     };
   }
@@ -106,14 +149,14 @@ export class NetworkClient {
   createRoom(profile) {
     this.stopLocalSim();
     this.mode = 'remote';
-    this.joinRequest = { type: 'create_room', ...profile };
+    this.joinRequest = { type: 'create_room', ...profile, playerKey:webPlayerKey() };
     this.send(this.joinRequest);
   }
 
   joinRoom(roomCode, profile) {
     this.stopLocalSim();
     this.mode = 'remote';
-    this.joinRequest = { type: 'join_room', roomCode, ...profile };
+    this.joinRequest = { type: 'join_room', roomCode, ...profile, playerKey:webPlayerKey() };
     this.send(this.joinRequest);
   }
 
@@ -122,6 +165,7 @@ export class NetworkClient {
     this.mode = 'remote';
     this.joinRequest = {
       type: 'join_discord',
+      playerKey: /^\d+$/.test(discordCtx.user.id) ? `discord:${discordCtx.user.id}` : webPlayerKey(),
       name: discordCtx.user.name,
       avatarUrl: discordCtx.user.avatarUrl,
       species: discordCtx.species,
@@ -144,7 +188,22 @@ export class NetworkClient {
   }
 
   // Instant 0ms Local Solo (or Solo + AI Helper / Solo vs AI Rival PvP)
+  getLocalProgress() {
+    const xp = Math.max(0,Number(localStorage.getItem(practiceKey)) || 0);
+    return { serverPass:serverPass(xp), playerXp:xp, playerLevel:playerLevel(xp) };
+  }
+
   startLocalGame(settings, profile) {
+    if (isShowdownMode(settings.mode)) {
+      if (!isStageUnlocked(settings.stageId,this.getLocalProgress().serverPass.xp)) {
+        this.cb.onError?.('Choose an unlocked stage.');
+        return;
+      }
+      if (settings.mode === 'versus_shared') {
+        this.cb.onError?.('Open a room with a friend for shared-kitchen Versus.');
+        return;
+      }
+    }
     this.joinRequest = null;
     this.stopLocalSim();
     this.mode = 'local';
@@ -152,6 +211,7 @@ export class NetworkClient {
     this.playerId = profile.playerId || 'local_chef';
 
     this.localSim = new ChefShowdownSim({
+      stageId: settings.stageId,
       levelId: settings.levelId,
       restaurantId: settings.restaurantId,
       mode: settings.mode,
@@ -177,12 +237,15 @@ export class NetworkClient {
       if (!this.localSim) return;
       this.localSim.step(TICK_DT);
       const snap = this.localSim.getSnapshot();
-      this.cb.onGameState?.(snap);
-
       if (snap.phase === 'finished' && !this.localRecorded) {
         this.localRecorded = true;
+        if (snap.stageId) {
+          const xp = matchXp(snap,snap.chefs[0]);
+          localStorage.setItem(practiceKey,String(this.getLocalProgress().playerXp+xp));
+        }
         this._submitLocalScore(snap, profile);
       }
+      this.cb.onGameState?.(snap);
     }, Math.round(1000 / TICK_RATE));
   }
 
@@ -245,7 +308,9 @@ export class NetworkClient {
   }
 
   async _submitLocalScore(snap, profile) {
-    const t = snap.isVersus ? snap.teams.red : snap.teams.coop;
+    // Local team matches (mirrored PvP or shared-kitchen Versus) always put the player on red
+    const teamsMode = snap.hasTeams ?? snap.isVersus;
+    const t = teamsMode ? snap.teams.red : snap.teams.coop;
     if (!t || t.score <= 0) return;
     try {
       await fetch(`${apiBasePath()}/api/leaderboard`, {
@@ -256,6 +321,7 @@ export class NetworkClient {
           levelId: snap.levelId,
           levelNumber: snap.levelNumber,
           mode: snap.mode,
+          team: teamsMode ? 'red' : null,
           score: t.score,
           dishesServed: t.dishesServed,
           maxStreak: t.maxStreak,
@@ -274,6 +340,7 @@ export class NetworkClient {
   async fetchLeaderboard(params = {}) {
     const qs = new URLSearchParams();
     if (params.restaurantId) qs.set('restaurantId', params.restaurantId);
+    if (params.stageId) qs.set('stageId',params.stageId);
     if (params.mode) qs.set('mode', params.mode);
     if (params.guildId) qs.set('guildId', params.guildId);
     if (params.solo) qs.set('solo', 'true');

@@ -11,6 +11,8 @@ import {
 import { RESTAURANTS } from '../shared/recipes.js';
 import { LEVELS, getLevelById, getDefaultLevelForRestaurant } from '../shared/levels.js';
 import { ChefShowdownSim } from '../shared/simulation.js';
+import { SHOWDOWN_STAGES, getShowdownStage, isStageUnlocked, isShowdownMode } from '../shared/showdownStages.js';
+import { ProgressStore } from './progression.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -26,22 +28,23 @@ function generateRoomCode(existing) {
 }
 
 export class Room {
-  constructor(code, { isDiscord = false, guildId = null, guildName = null, leaderboard = null } = {}) {
+  constructor(code, { isDiscord = false, guildId = null, guildName = null, leaderboard = null, progress = new ProgressStore(null) } = {}) {
     this.code = code;
     this.isDiscord = isDiscord;
     this.guildId = guildId || 'global';
     this.guildName = guildName || (isDiscord ? 'Discord Server' : 'Web Kitchen');
     this.leaderboard = leaderboard;
+    this.progress = progress;
 
     this.hostId = null;
     this.status = 'lobby'; // lobby | playing
     this.settings = {
-      levelId: LEVELS[0]?.id || 'lv1_diner_opening',
-      restaurantId: LEVELS[0]?.restaurantId || 'burger_diner',
+      levelId: null, stageId: 'sa_burger_normal',
+      restaurantId: 'burger_diner',
       mode: 'showdown_classic',
       duration: 180,
       aiHelper: false,
-      enablePowerups: true,
+      enablePowerups: false,
     };
 
     // Map<playerId, { id, ws, name, avatarUrl, species, hat, apronColor, team, role, ready }>
@@ -49,6 +52,7 @@ export class Room {
     this.sim = null;
     this.interval = null;
     this.recordedScore = false;
+    this.unlockBypass = false; // the running match's stage is open only through an admin override
     this.lastActivity = Date.now();
   }
 
@@ -58,7 +62,8 @@ export class Room {
     }
 
     const activeCount = [...this.members.values()].filter((m) => m.role === 'chef').length;
-    const role = (this.status === 'playing' || activeCount >= MAX_ACTIVE_CHEFS) ? 'spectator' : 'chef';
+    const limit = this.settings.mode === 'showdown_classic' ? 10 : MAX_ACTIVE_CHEFS;
+    const role = (this.status === 'playing' || activeCount >= limit) ? 'spectator' : 'chef';
     const idx = this.members.size;
 
     const redCount = [...this.members.values()].filter((m) => m.role === 'chef' && m.team === 'red').length;
@@ -66,6 +71,7 @@ export class Room {
 
     const member = {
       id: info.id,
+      playerKey: String(info.playerKey || info.id).slice(0,100),
       ws,
       name: String(info.name || `Chef ${idx + 1}`).slice(0, 22),
       avatarUrl: info.avatarUrl || null,
@@ -118,7 +124,7 @@ export class Room {
     if (patch.role === 'chef' || patch.role === 'spectator') {
       if (patch.role === 'chef') {
         const activeCount = [...this.members.values()].filter((x) => x.role === 'chef' && x.id !== playerId).length;
-        if (activeCount < MAX_ACTIVE_CHEFS) m.role = 'chef';
+        if (activeCount < (this.settings.mode === 'showdown_classic' ? 10 : MAX_ACTIVE_CHEFS)) m.role = 'chef';
       } else {
         m.role = 'spectator';
       }
@@ -131,13 +137,33 @@ export class Room {
   updateSettings(playerId, patch) {
     if (playerId !== this.hostId) return;
     if (this.status !== 'lobby' && this.sim?.phase !== 'finished') return;
-    if (patch.levelId) {
+    const mode = patch.mode ?? this.settings.mode;
+    if (!Object.hasOwn(GAME_MODES,mode)) return this.reject(playerId,'Unknown game mode.');
+    const showdown = isShowdownMode(mode);
+    if (showdown) {
+      const stage = getShowdownStage(patch.stageId ?? (mode === this.settings.mode ? this.settings.stageId : SHOWDOWN_STAGES.find(s => s.mode === mode).id));
+      if (patch.levelId != null || stage?.mode !== mode || (patch.restaurantId && patch.restaurantId !== stage.restaurantId))
+        return this.reject(playerId,'Choose an original stage for this mode.');
+      const pass = this.progress.state(this.guildId).serverPass;
+      if (!isStageUnlocked(stage.id,pass.xp,pass))
+        return this.reject(playerId,`This stage unlocks at ${stage.unlock.xp} server XP.`);
+      if (patch.aiHelper || patch.enablePowerups) return this.reject(playerId,'Helpers and boosts belong to Overcooked.');
+      Object.assign(this.settings,{ levelId:null, stageId:stage.id, restaurantId:stage.restaurantId, aiHelper:false, enablePowerups:false });
+    } else {
+      if (patch.stageId != null) return this.reject(playerId,'Choose a campaign level for Overcooked.');
+      if (patch.levelId != null && !LEVELS.some(l => l.id === patch.levelId || l.number === patch.levelId))
+        return this.reject(playerId,'Unknown campaign level.');
+      if (patch.restaurantId && !LEVELS.some(l => l.restaurantId === patch.restaurantId)) return this.reject(playerId,'Unknown campaign restaurant.');
+      if (!this.settings.levelId) Object.assign(this.settings,{ levelId:LEVELS[0].id, restaurantId:LEVELS[0].restaurantId, enablePowerups:true });
+      this.settings.stageId = null;
+    }
+    if (!showdown && patch.levelId) {
       const lvl = getLevelById(patch.levelId);
       if (lvl) {
         this.settings.levelId = lvl.id;
         this.settings.restaurantId = lvl.restaurantId;
       }
-    } else if (patch.restaurantId && RESTAURANTS[patch.restaurantId]) {
+    } else if (!showdown && patch.restaurantId && RESTAURANTS[patch.restaurantId]) {
       this.settings.restaurantId = patch.restaurantId;
       const curLvl = getLevelById(this.settings.levelId);
       if (!curLvl || curLvl.restaurantId !== patch.restaurantId) {
@@ -145,9 +171,7 @@ export class Room {
         if (defLvl) this.settings.levelId = defLvl.id;
       }
     }
-    if (patch.mode && GAME_MODES[patch.mode]) {
-      this.settings.mode = patch.mode;
-    }
+    this.settings.mode = mode;
     if ([90, 120, 150, 180].includes(Number(patch.duration))) {
       this.settings.duration = Number(patch.duration);
     }
@@ -164,17 +188,38 @@ export class Room {
     this.broadcastLobby();
   }
 
-  startGame(playerId, overrideLevelId = null) {
+  reject(playerId,message) {
+    const ws = this.members.get(playerId)?.ws;
+    if (ws?.readyState === 1) ws.send(JSON.stringify({ type:'error', message }));
+    return false;
+  }
+
+  startGame(playerId, overrideLevelId = null, stageId = null) {
     if (playerId !== this.hostId) return;
     if (this.status === 'playing' && this.sim?.phase !== 'finished') return;
-    if (overrideLevelId) {
-      const lvl = getLevelById(overrideLevelId);
-      if (lvl) {
-        this.settings.levelId = lvl.id;
-        this.settings.restaurantId = lvl.restaurantId;
-      }
+    let selection, unlockBypass = false;
+    if (isShowdownMode(this.settings.mode)) {
+      const stage = getShowdownStage(stageId ?? this.settings.stageId);
+      if (overrideLevelId != null || this.settings.levelId != null || stage?.mode !== this.settings.mode)
+        return this.reject(playerId,'Invalid mode and stage combination.');
+      const pass = this.progress.state(this.guildId).serverPass;
+      if (!isStageUnlocked(stage.id,pass.xp,pass))
+        return this.reject(playerId,`This stage unlocks at ${stage.unlock.xp} server XP.`);
+      unlockBypass = !isStageUnlocked(stage.id,pass.xp); // decided now: this match's own XP must not clear it
+      selection = {stageId:stage.id, restaurantId:stage.restaurantId};
+    } else {
+      const lvl = LEVELS.find(l => l.id === (overrideLevelId ?? this.settings.levelId) || l.number === overrideLevelId);
+      if (!lvl || stageId != null || this.settings.stageId != null) return this.reject(playerId,'Invalid campaign level.');
+      selection = {levelId:lvl.id, restaurantId:lvl.restaurantId};
     }
     const activeChefs = [...this.members.values()].filter((m) => m.role === 'chef');
+    if (this.settings.mode === 'versus_shared' && ['red','blue'].some(t => {
+      const count = activeChefs.filter(m => m.team === t).length;
+      return count < 1 || count > 4;
+    })) return this.reject(playerId,'Versus needs 1–4 human chefs on each team.');
+    if (this.settings.mode !== 'showdown_classic' && activeChefs.length > MAX_ACTIVE_CHEFS)
+      return this.reject(playerId,'This mode supports up to eight active chefs.');
+    Object.assign(this.settings,selection);
     // Ensure at least 1 chef if host was spectating
     if (activeChefs.length === 0 && this.members.has(playerId)) {
       const host = this.members.get(playerId);
@@ -185,8 +230,10 @@ export class Room {
     this.stopGameLoop();
     this.status = 'playing';
     this.recordedScore = false;
+    this.unlockBypass = unlockBypass;
 
     this.sim = new ChefShowdownSim({
+      stageId: this.settings.stageId,
       levelId: this.settings.levelId,
       restaurantId: this.settings.restaurantId,
       mode: this.settings.mode,
@@ -216,6 +263,7 @@ export class Room {
       if (snap.phase === 'finished' && !this.recordedScore) {
         this.recordedScore = true;
         this.stopGameLoop();
+        this.progress.award(this.guildId,snap,c => this.members.get(c.id)?.playerKey || c.id);
         this._recordMatchLeaderboard(snap);
       }
     }, Math.round(1000 / TICK_RATE));
@@ -305,11 +353,15 @@ export class Room {
     const humanChefs = snap.chefs.filter((c) => !c.isAI);
     if (humanChefs.length === 0) return;
 
-    if (!snap.isVersus) {
+    // Team modes (mirrored Showdown PvP and shared-kitchen Versus) score red and blue separately:
+    // one entry per team that had a human on it. Everything else records the single co-op kitchen.
+    const teamsMode = snap.hasTeams ?? snap.isVersus;
+    if (!teamsMode) {
       const t = snap.teams.coop;
       if (t && t.score > 0) {
         this.leaderboard.recordScore({
           restaurantId: snap.restaurantId,
+          stageId: snap.stageId,
           levelId: snap.levelId,
           levelNumber: snap.levelNumber,
           mode: snap.mode,
@@ -319,6 +371,7 @@ export class Room {
           wave: snap.wave,
           teamSize: snap.chefs.length,
           players: snap.chefs.map((c) => c.name),
+          unlockBypass: this.unlockBypass,
           guildId: this.guildId,
           guildName: this.guildName,
         });
@@ -330,15 +383,18 @@ export class Room {
         if (t && t.score > 0 && tHumans.length > 0) {
           this.leaderboard.recordScore({
             restaurantId: snap.restaurantId,
+            stageId: snap.stageId,
             levelId: snap.levelId,
             levelNumber: snap.levelNumber,
-            mode: 'versus',
+            mode: snap.isVersus ? 'versus' : snap.mode,
+            team: tid,
             score: t.score,
             dishesServed: t.dishesServed,
             maxStreak: t.maxStreak,
             wave: 1,
             teamSize: tHumans.length,
             players: tHumans.map((c) => c.name),
+            unlockBypass: this.unlockBypass,
             guildId: this.guildId,
             guildName: this.guildName,
           });
@@ -347,8 +403,9 @@ export class Room {
     }
   }
 
-  getLobbyState() {
+  getLobbyState(playerId = this.hostId) {
     return {
+      ...this.progress.state(this.guildId,this.members.get(playerId)?.playerKey),
       roomCode: this.code,
       isDiscord: this.isDiscord,
       guildName: this.guildName,
@@ -370,7 +427,8 @@ export class Room {
   }
 
   broadcastLobby() {
-    this.broadcast({ type: 'lobby_state', lobby: this.getLobbyState() });
+    for (const m of this.members.values()) if (m.ws?.readyState === 1)
+      m.ws.send(JSON.stringify({ type:'lobby_state', lobby:this.getLobbyState(m.id) }));
   }
 
   broadcast(payload) {
@@ -384,14 +442,15 @@ export class Room {
 }
 
 export class RoomManager {
-  constructor(leaderboard) {
+  constructor(leaderboard,progress = new ProgressStore(null)) {
     this.leaderboard = leaderboard;
+    this.progress = progress;
     this.rooms = new Map(); // code -> Room
   }
 
   createRoom(options = {}) {
     const code = options.forcedCode || generateRoomCode(this.rooms);
-    const room = new Room(code, { ...options, leaderboard: this.leaderboard });
+    const room = new Room(code, { ...options, leaderboard: this.leaderboard, progress:this.progress });
     this.rooms.set(code, room);
     return room;
   }
@@ -408,6 +467,10 @@ export class RoomManager {
       });
     }
     return room;
+  }
+
+  broadcastGuild(guildId) {
+    for (const room of this.rooms.values()) if (room.guildId === guildId) room.broadcastLobby();
   }
 
   getRoom(code) {

@@ -8,16 +8,57 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 import { LeaderboardStore } from './leaderboard.js';
 import { RoomManager } from './rooms.js';
+import { ProgressStore } from './progression.js';
+import { createAdminRouter } from './admin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../client/dist');
+
+// ==================== CORS-SAFE DISCORD AVATAR PROXY ====================
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+const AVATAR_FETCH_TIMEOUT_MS = 5000;
+const AVATAR_ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const AVATAR_PATH_RE = /^\/avatars\/\d{1,25}\/[A-Za-z0-9_]{1,80}\.(?:png|jpe?g|webp|gif)$/;
+const EMBED_AVATAR_PATH_RE = /^\/embed\/avatars\/\d{1,2}\.png$/;
+
+/**
+ * Strictly validates a Discord CDN avatar URL and returns a normalized URL string,
+ * or null when it is not an allowlisted avatar (wrong scheme/host/port/userinfo/path).
+ */
+export function sanitizeDiscordAvatarUrl(raw) {
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 512) return null;
+  // Reject traversal / encoded separators / backslashes before URL normalization can hide them
+  if (/\.\.|\\|%2e|%2f|%5c|%40|[\s@]/i.test(raw)) return null;
+  if (!raw.startsWith('https://cdn.discordapp.com/')) return null;
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.hostname !== 'cdn.discordapp.com' || u.port !== '') return null;
+  if (u.username || u.password || u.hash) return null;
+  if (!AVATAR_PATH_RE.test(u.pathname) && !EMBED_AVATAR_PATH_RE.test(u.pathname)) return null;
+
+  // Only the `size` query param is forwarded, and only for valid Discord power-of-two sizes
+  let query = '';
+  const size = u.searchParams.get('size');
+  if (size !== null) {
+    const n = Number(size);
+    if (!Number.isInteger(n) || n < 16 || n > 4096 || (n & (n - 1)) !== 0) return null;
+    query = `?size=${n}`;
+  }
+  return `https://cdn.discordapp.com${u.pathname}${query}`;
+}
 
 export function createServer(options = {}) {
   const app = express();
   app.use(express.json());
 
   const leaderboard = new LeaderboardStore(options.leaderboardFile);
-  const roomManager = new RoomManager(leaderboard);
+  const { progressionFile = options.leaderboardFile ? options.leaderboardFile+'.xp' : undefined } = options;
+  const progress = new ProgressStore(progressionFile);
+  const roomManager = new RoomManager(leaderboard,progress);
 
   const discordClientId = process.env.VITE_DISCORD_CLIENT_ID || '';
   const discordClientSecret = process.env.DISCORD_CLIENT_SECRET || '';
@@ -75,6 +116,7 @@ export function createServer(options = {}) {
   apiRouter.get('/leaderboard', (req, res) => {
     const { restaurantId = 'all', mode = 'all', guildId, solo } = req.query;
     const entries = leaderboard.query({
+      stageId: req.query.stageId || null,
       restaurantId,
       mode,
       guildId: guildId || null,
@@ -86,12 +128,76 @@ export function createServer(options = {}) {
   });
 
   apiRouter.post('/leaderboard', (req, res) => {
-    const saved = leaderboard.recordScore(req.body || {});
+    // Unverified local submissions remain on the legacy board only.
+    const saved = leaderboard.recordScore({ ...req.body, stageId:null });
     if (!saved) {
       return res.status(400).json({ error: 'Score must be > 0' });
     }
     res.json({ saved });
   });
+
+  // Same-origin Discord avatar proxy so WebGL textures load inside the Activity sandbox without CORS taint.
+  apiRouter.get('/avatar', async (req, res) => {
+    const target = sanitizeDiscordAvatarUrl(typeof req.query.url === 'string' ? req.query.url : '');
+    if (!target) {
+      return res.status(400).json({ error: 'Invalid avatar URL' });
+    }
+    try {
+      const upstream = await fetch(target, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(AVATAR_FETCH_TIMEOUT_MS),
+        headers: { Accept: 'image/png,image/webp,image/jpeg,image/gif' },
+      });
+      if (!upstream.ok) {
+        upstream.body?.cancel().catch(() => {});
+        return res.status(upstream.status === 404 ? 404 : 502).json({ error: 'Avatar fetch failed' });
+      }
+      const contentType = String(upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!AVATAR_ALLOWED_TYPES.has(contentType)) {
+        upstream.body?.cancel().catch(() => {});
+        return res.status(502).json({ error: 'Upstream avatar is not an image' });
+      }
+      const declaredLength = Number(upstream.headers.get('content-length') || 0);
+      if (declaredLength > AVATAR_MAX_BYTES) {
+        upstream.body?.cancel().catch(() => {});
+        return res.status(413).json({ error: 'Avatar too large' });
+      }
+
+      const chunks = [];
+      let total = 0;
+      if (upstream.body) {
+        const reader = upstream.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > AVATAR_MAX_BYTES) {
+            reader.cancel().catch(() => {});
+            return res.status(413).json({ error: 'Avatar too large' });
+          }
+          chunks.push(Buffer.from(value));
+        }
+      }
+
+      res.set({
+        'Content-Type': contentType,
+        'Content-Length': String(total),
+        'Cache-Control': 'public, max-age=3600',
+        'Access-Control-Allow-Origin': '*',
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+      });
+      return res.status(200).send(Buffer.concat(chunks, total));
+    } catch (err) {
+      const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+      if (res.headersSent) return res.end();
+      return res.status(timedOut ? 504 : 502).json({ error: timedOut ? 'Avatar fetch timed out' : 'Avatar fetch error' });
+    }
+  });
+
+  // Server-to-server only: deliberately not mounted under the Activity's /.proxy alias.
+  const adminToken = (process.env.SHOWDOWN_ADMIN_TOKEN || '').trim();
+  app.use('/api/admin', createAdminRouter(adminToken, progress, roomManager));
 
   app.use('/api', apiRouter);
   app.use('/.proxy/api', apiRouter);
@@ -169,7 +275,7 @@ export function createServer(options = {}) {
           currentRoom?.removeMember(playerId);
           currentRoom = room;
         }
-        send({ type: 'joined_room', playerId, roomCode: room.code, lobby: room.getLobbyState() });
+        send({ type: 'joined_room', playerId, roomCode: room.code, lobby: room.getLobbyState(playerId) });
         room.broadcastLobby();
         if (room.sim) send({ type: 'game_state', state: room.sim.getSnapshot({ consumeEvents: false }) });
         return;
@@ -191,7 +297,7 @@ export function createServer(options = {}) {
       } else if (msg.type === 'update_settings') {
         currentRoom.updateSettings(playerId, msg.settings || {});
       } else if (msg.type === 'start_game') {
-        currentRoom.startGame(playerId, msg.levelId || null);
+        currentRoom.startGame(playerId, msg.levelId ?? null, msg.stageId ?? null);
       } else if (msg.type === 'return_lobby') {
         currentRoom.returnToLobby(playerId);
       } else {

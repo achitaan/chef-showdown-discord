@@ -1,17 +1,17 @@
-// 120-Level Chef Showdown Campaign across 10 Culinary Worlds!
+// Chef Showdown campaign across 10 culinary worlds.
 // - World Tour (Lv 1–40): 4 handcrafted starter-to-finale maps per world across all 10 cuisines
 // - Pro Circuit (Lv 41–80): 40 elevated kitchen challenges with Discord Chef Showdown shift modifiers
 // - Master Gauntlet (Lv 81–120): 40 championship arenas culminating in Lv 120 Grand Discord Showdown
-// Total achievable campaign stars: 360★ (120 × 3★).
+// Festival shifts follow the Master Gauntlet and also award three stars.
 
 import { MAP_ARCHETYPES } from './kitchens.js';
-
-export const MAX_CAMPAIGN_STARS = 360;
+import { ITEMS } from './recipes.js';
 
 export const LEVEL_TIERS = {
   tour:   { id: 'tour',   name: 'World Tour',      range: 'Lv 1–40',   badge: 'TOUR',   accent: '#27ae60' },
   pro:    { id: 'pro',    name: 'Pro Circuit',     range: 'Lv 41–80',  badge: 'PRO',    accent: '#f39c12' },
   master: { id: 'master', name: 'Master Gauntlet', range: 'Lv 81–120', badge: 'MASTER', accent: '#e6493a' },
+  festival: { id: 'festival', name: 'Festival Shifts', range: 'Lv 121–122', badge: 'FESTIVAL', accent: '#996185' },
 };
 
 export const LEVEL_MODIFIERS = {
@@ -275,7 +275,7 @@ const ORIGINAL_LEVELS = [
     restaurantId: 'burger_diner',
     name: 'Diner Opening',
     mapTag: 'Open Floor',
-    description: 'Spacious twin-pod floor to master classic burgers, crispy fries, and fizzy soda.',
+    description: 'Work the grill and fry line across an open aisle, then pass burgers, fries, and soda to waiting guests.',
     menuItems: ['classic_burger', 'crispy_fries', 'soda'],
     starThresholds: [350, 650, 950],
     spawnPace: 1.18,
@@ -283,10 +283,7 @@ const ORIGINAL_LEVELS = [
     rushHourAt: 30,
     floorTint: { floorA: '#f9f1e4', floorB: '#ebd9be' },
     layout: {
-      interiorStations: [
-        { x: 4, y: 3, type: 'counter' },
-        { x: 6, y: 3, type: 'counter' },
-      ],
+      compactService: true,
     },
   },
   {
@@ -384,7 +381,7 @@ const ORIGINAL_LEVELS = [
     restaurantId: 'sushi_bar',
     name: 'Bamboo Counter',
     mapTag: 'Open Izakaya',
-    description: 'Airy izakaya prep pods for fresh salmon nigiri, tuna nigiri, and hot matcha tea.',
+    description: 'Slice fish across from the rice cooker and serve fresh nigiri and matcha at the bamboo counter.',
     menuItems: ['salmon_nigiri', 'tuna_nigiri', 'matcha_tea'],
     starThresholds: [380, 700, 1050],
     spawnPace: 1.12,
@@ -392,11 +389,7 @@ const ORIGINAL_LEVELS = [
     rushHourAt: 35,
     floorTint: { floorA: '#f0e2ca', floorB: '#e2cea9' },
     layout: {
-      interiorStations: [
-        { x: 3, y: 3, type: 'counter' },
-        { x: 5, y: 3, type: 'chopping_board' },
-        { x: 7, y: 3, type: 'counter' },
-      ],
+      compactService: true,
     },
   },
   {
@@ -1180,7 +1173,39 @@ const NEW_LEVEL_BLUEPRINTS = [
 export const LEVELS = [
   ...ORIGINAL_LEVELS,
   ...NEW_LEVEL_BLUEPRINTS.map((bp) => buildCampaignLevel(bp)),
-];
+  {
+    id: 'lv121_lantern_night_market', number: 121, worldIndex: 2, tier: 'festival',
+    restaurantId: 'sushi_bar', setting: 'night_market', modifier: 'early_rush',
+    name: 'Lantern Night Market', mapTag: 'Lantern Pass',
+    description: 'Cut fish at the side counter and serve nigiri and maki from the lantern-lit pass.',
+    menuItems: ['salmon_nigiri','tuna_nigiri','matcha_tea','kappa_maki','dragon_roll'],
+    starThresholds: [390, 750, 1150], spawnPace: .98, vipChance: .16, rushHourAt: 40,
+    layout: { compactService: true, rails: {
+      left: ['tea_brewer','raw_salmon','chopping_board','raw_tuna'],
+      right: ['raw_rice','rice_cooker','cucumber','rice_cooker'],
+      front: ['nori','counter','trash','avocado','extinguisher_stand'],
+    } },
+  },
+  {
+    id: 'lv122_sunset_grill', number: 122, worldIndex: 1, tier: 'festival',
+    restaurantId: 'burger_diner', setting: 'sunset_grill', modifier: 'express_combo',
+    name: 'Sunset Grill', mapTag: 'Double Fry Line',
+    description: 'Work the double fryer opposite the open grill and keep the dinner orders moving through four windows.',
+    menuItems: ['classic_burger','cheeseburger','crispy_fries','soda'],
+    starThresholds: [370, 720, 1120], spawnPace: .96, vipChance: .12, rushHourAt: 35,
+    layout: { compactService: true, rails: {
+      left: ['grill','raw_patty','grill','bun'], right: ['fryer','raw_fries','fryer','soda_machine'],
+      front: ['cheese','counter','trash','chopping_board','extinguisher_stand'],
+    } },
+  },
+].map(level => {
+  if (!['tour','pro'].includes(level.tier) || level.layout.compactService) return level;
+  const dish = ITEMS[level.menuItems.at(-1)].name;
+  return { ...level, layout: { ...level.layout, perimeterOnly: true }, mapTag: 'Open Kitchen',
+    description: 'Prepare ' + dish + ' along the perimeter and serve guests across the open aisle.' };
+});
+
+export const MAX_CAMPAIGN_STARS = LEVELS.length * 3;
 
 export function getLevelById(levelId) {
   if (!levelId) return LEVELS[0] || null;

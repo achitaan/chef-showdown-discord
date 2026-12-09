@@ -1,7 +1,17 @@
 // Complete item registry, transformations (chop/cook/bake/drink), and smart combination graph
 // for all 4 Chef Showdown restaurants: Burger Diner, Sushi Bar, Waffle Bistro, and Brick Oven Pizzeria.
 
+import { getShowdownStage } from './showdownStages.js';
+
 export const ITEMS = {
+  ...Object.fromEntries([
+    ['salad','Salad','#70a84e'], ['salad_burger','Salad Burger','#a17c48'],
+    ['omelette_rice','Omelette Rice','#efbe54'], ['omelette_sushi','Omelette Sushi','#c6a836'],
+    ['milkshake','Milkshake','#e7a9bd'], ['root_beer','Root Beer','#824626'],
+    ['coffee','Coffee','#624332'], ['soft_drink','Soft Drink','#eeaa4b'],
+    ['hot_chocolate','Hot Chocolate','#864e38'], ['sprinkle_chocolate','Sprinkle Hot Chocolate','#ca896e'],
+    ['marshmallow_chocolate','Marshmallow Hot Chocolate','#ebc9ae'],
+  ].map(([id,name,color]) => [id,{ id,name,short:name,color }])),
   // === SPECIAL ===
   burnt:             { id: 'burnt', name: 'Burnt Food', short: 'Burnt', color: '#2b2626', burnt: true },
   extinguisher:      { id: 'extinguisher', name: 'Fire Extinguisher', short: 'Extinguisher', color: '#e53935', tool: true },
@@ -299,7 +309,7 @@ export const DRINK_STATIONS = {
 };
 
 // Symmetric pairwise item combinations (order-independent!)
-const COMBO_PAIRS = [
+export const COMBO_PAIRS = [
   // === BURGER DINER ===
   ['bun', 'cooked_patty', 'classic_burger'],
   ['classic_burger', 'cheese', 'cheeseburger'],
@@ -685,4 +695,12 @@ export const RESTAURANTS = {
   },
 };
 
-export const RESTAURANT_LIST = Object.values(RESTAURANTS);
+// Campaign pickers keep their ten restaurants. Original-only restaurants
+// still have a full metadata record for simulation, renderer and recipe lookup.
+RESTAURANTS.happy_hour = {
+  ...RESTAURANTS.gelato_parlor, // the lounge uses the gelato room's base theme
+  id: 'happy_hour', name: 'Happy Hour', subtitle: 'Six-drink lounge', showdownOnly: true,
+  menu: getShowdownStage('sa_happy_pro').menu.map(({item,price}) =>
+    ({item, price, tier:1, recipe:[item], steps:`Pour ${ITEMS[item].name}`})),
+};
+export const RESTAURANT_LIST = Object.values(RESTAURANTS).filter(r => !r.showdownOnly);

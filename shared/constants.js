@@ -11,32 +11,39 @@ export const CHEF_DASH_DURATION = 0.28;
 export const CHEF_DASH_COOLDOWN = 1.15;
 export const CHEF_INTERACT_RANGE = 1.55;
 
+// Mode rules are data: `combos` (combo multiplier + Showtime Fever), `teams` (red vs
+// blue), `sharedKitchen` (both teams cook in one kitchen and serve one customer line),
+// `powerups` and `fixedDuration` (the match length cannot be changed in the lobby).
 export const GAME_MODES = {
   showdown_classic: {
     id: 'showdown_classic',
-    name: 'Chef Showdown',
-    badge: 'DISCORD CLASSIC',
-    description: 'Authentic Discord Chef Showdown! Rack up maximum Cash ($) & Tips before 3 angry customers walk out — chain 5x combos for Showtime Fever!',
-    defaultDuration: 180,
+    name: 'Endless Showdown',
+    badge: 'ENDLESS ROUNDS',
+    description: 'Authentic Discord Chef Showdown! Play endless escalating rounds (Round 1, 2, 3...) as orders speed up — 3 angry walkouts and the kitchen closes!',
+    defaultDuration: null,
+    endlessRounds: true,
     rushHourThreshold: 45,
     maxHearts: 3,
+    combos: false,
   },
   coop_rush: {
     id: 'coop_rush',
-    name: 'Timed Blitz',
-    badge: 'SPEED RUN',
+    name: 'Overcooked Mode',
+    badge: 'TIMED SHIFT',
     description: 'Beat the clock solo or with friends! Chain Showtime Fever combos, survive Rush Hour 2x Tips, and chase 3★ scores.',
     defaultDuration: 150,
     rushHourThreshold: 40,
     maxHearts: null,
+    combos: true,
   },
   endless: {
     id: 'endless',
-    name: 'Endless Shift',
-    badge: 'UPGRADES',
+    name: 'Upgrade Shift',
+    badge: 'UPGRADE SHOP',
     description: 'Survive escalating kitchen waves with 3 Hearts! Spend earned Cash between waves to upgrade appliances and speed.',
     waveDuration: 55,
     maxHearts: 3,
+    combos: true,
   },
   versus: {
     id: 'versus',
@@ -46,6 +53,23 @@ export const GAME_MODES = {
     defaultDuration: 120,
     rushHourThreshold: 30,
     maxHearts: null,
+    combos: true,
+    teams: true,
+    powerups: true,
+  },
+  versus_shared: {
+    id: 'versus_shared',
+    name: 'Versus',
+    badge: 'SHARED KITCHEN',
+    description: 'The original Versus! Two teams squeeze into ONE kitchen with one line of customers for 99 seconds — serve the last dish on a ticket to steal the whole order!',
+    defaultDuration: 99,
+    fixedDuration: true,
+    rushHourThreshold: 30,
+    maxHearts: null,
+    combos: false,
+    teams: true,
+    sharedKitchen: true,
+    powerups: false,
   },
 };
 

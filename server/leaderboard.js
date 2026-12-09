@@ -1,4 +1,7 @@
 import fs from 'fs';
+import { LEVELS } from '../shared/levels.js';
+import { GAME_MODES } from '../shared/constants.js';
+import { getShowdownStage } from '../shared/showdownStages.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -175,7 +178,33 @@ const SEED_ENTRIES = [
     guildName: 'Showdown Legends',
     createdAt: Date.now() - 7200000,
   },
+  {
+    id: 'seed_12',
+    restaurantId: 'sushi_bar',
+    levelId: 'lv8_omakase_grand',
+    levelNumber: 8,
+    mode: 'versus_shared',
+    team: 'blue',
+    score: 1320,
+    dishesServed: 9,
+    maxStreak: 0,
+    wave: 1,
+    teamSize: 2,
+    players: ['Wasabi', 'Pip'],
+    guildId: 'global',
+    guildName: 'Izakaya Crew',
+    createdAt: Date.now() - 3600000,
+  },
 ];
+
+const VALID_MODES = new Set(Object.keys(GAME_MODES));
+const TEAM_MODES = new Set(Object.keys(GAME_MODES).filter((id) => GAME_MODES[id].teams));
+
+// Unknown or missing modes fall back to Endless; the team only means something in a team mode
+export function normalizeLeaderboardMode(mode) {
+  const id = String(mode || '').trim();
+  return VALID_MODES.has(id) ? id : 'showdown_classic';
+}
 
 export class LeaderboardStore {
   constructor(filePath = DATA_FILE) {
@@ -217,12 +246,15 @@ export class LeaderboardStore {
     const score = Math.max(0, Math.round(Number(entry.score) || 0));
     if (score <= 0) return null;
 
+    const mode = normalizeLeaderboardMode(entry.mode);
     const clean = {
       id: `lb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       restaurantId: String(entry.restaurantId || 'burger_diner'),
+      stageId: getShowdownStage(entry.stageId)?.mode === mode ? entry.stageId : null,
       levelId: entry.levelId ? String(entry.levelId).slice(0, 48) : null,
-      levelNumber: entry.levelNumber ? Math.max(1, Math.min(120, Math.round(Number(entry.levelNumber)))) : null,
-      mode: String(entry.mode || 'showdown_classic'),
+      levelNumber: entry.levelNumber ? Math.max(1, Math.min(LEVELS.length, Math.round(Number(entry.levelNumber)))) : null,
+      mode,
+      team: TEAM_MODES.has(mode) && (entry.team === 'red' || entry.team === 'blue') ? entry.team : null,
       score,
       dishesServed: Math.max(0, Math.round(Number(entry.dishesServed) || 0)),
       maxStreak: Math.max(0, Math.round(Number(entry.maxStreak) || 0)),
@@ -235,24 +267,33 @@ export class LeaderboardStore {
       guildName: String(entry.guildName || 'Kitchen Crew').slice(0, 32),
       createdAt: Date.now(),
     };
+    if (entry.unlockBypass === true && clean.stageId) clean.unlockBypass = true;
 
     this.entries.push(clean);
     // Keep top 500 entries overall sorted by score
     this.entries.sort((a, b) => b.score - a.score || b.createdAt - a.createdAt);
-    if (this.entries.length > 500) {
-      this.entries = this.entries.slice(0, 500);
+    // Old, high campaign scores must not evict the current week's guild records.
+    const week = weeklyStart();
+    const retained = new Set(this.entries.slice(0,500));
+    const guildBests = new Set();
+    for (const row of this.entries) {
+      if (!row.stageId || row.createdAt < week) continue;
+      const key = `${row.stageId}:${row.guildId}`;
+      if (!guildBests.has(key)) { guildBests.add(key); retained.add(row); }
     }
+    this.entries = [...retained];
     this._save();
     return clean;
   }
 
-  query({ restaurantId = 'all', mode = 'all', guildId = null, soloOnly = false, limit = 20 } = {}) {
+  query({ restaurantId = 'all', mode = 'all', guildId = null, stageId = null, soloOnly = false, limit = 20 } = {}) {
     let list = this.entries;
     if (restaurantId && restaurantId !== 'all') {
       list = list.filter((e) => e.restaurantId === restaurantId);
     }
     if (mode && mode !== 'all') {
-      list = list.filter((e) => e.mode === mode);
+      const wanted = String(mode);
+      list = list.filter((e) => normalizeLeaderboardMode(e.mode) === wanted);
     }
     if (guildId) {
       list = list.filter((e) => e.guildId === guildId);
@@ -260,10 +301,16 @@ export class LeaderboardStore {
     if (soloOnly) {
       list = list.filter((e) => e.teamSize === 1);
     }
-    return list
-      .slice()
-      .sort((a, b) => b.score - a.score || b.wave - a.wave)
-      .slice(0, Math.max(1, Math.min(50, limit)));
+    list = list.slice().sort((a,b) => b.score-a.score || b.wave-a.wave);
+    if (stageId) {
+      const week = weeklyStart(), seen = new Set();
+      list = list.filter(e => {
+        if (e.stageId !== stageId || e.createdAt < week || seen.has(e.guildId)) return false;
+        seen.add(e.guildId);
+        return true;
+      });
+    }
+    return list.slice(0, Math.max(1, Math.min(50, limit)));
   }
 
   getTopServers(limit = 10) {
@@ -280,4 +327,10 @@ export class LeaderboardStore {
       .sort((a, b) => b.bestScore - a.bestScore)
       .slice(0, limit);
   }
+}
+
+export function weeklyStart(now = Date.now()) {
+  const date = new Date(now);
+  date.setUTCHours(0,0,0,0);
+  return date.getTime() - date.getUTCDay()*86400000;
 }

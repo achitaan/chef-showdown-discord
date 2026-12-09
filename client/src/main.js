@@ -12,10 +12,21 @@ import {
 } from './discord.js';
 import { NetworkClient } from './net.js';
 import { AudioEngine } from './audio.js';
+import { RoundMood } from './roundMood.js';
 import { SceneManager } from './renderer/SceneManager.js';
+import { pilotModelsReady, preloadPilotModels } from './renderer/PilotModels.js';
 import { LobbyUI } from './ui/LobbyUI.js';
 import { HudUI } from './ui/HudUI.js';
 import { ResultsUI } from './ui/ResultsUI.js';
+import { VersusIntro } from './ui/VersusIntro.js';
+import {
+  isShowdownMode,
+  isStageUnlocked,
+  getShowdownStage,
+  resolveServerPass,
+  matchXp,
+  computeNewlyUnlocked,
+} from './ui/showdownData.js';
 
 const appState = {
   screen: 'lobby', // lobby | playing | results
@@ -27,6 +38,10 @@ const appState = {
   lastPhase: null,
   lastCountdownNum: null,
   levelProgress: loadLevelProgress(),
+  preMatchServerXp: null,
+  lastMatchXp: 0,
+  lastGuildXp: 0,
+  lastNewlyUnlocked: [],
   localProfile: {
     name: 'Chef Ricky',
     species: 'raccoon',
@@ -34,14 +49,44 @@ const appState = {
     avatarUrl: null,
   },
   localSettings: {
-    levelId: LEVELS[0].id,
-    restaurantId: LEVELS[0].restaurantId,
+    stageId: 'sa_burger_normal',
+    restaurantId: 'burger_diner',
     mode: 'showdown_classic',
     duration: 180,
     aiHelper: false,
-    enablePowerups: true,
+    enablePowerups: false,
   },
 };
+
+function currentProgress() {
+  if (appState.lobby?.serverPass) {
+    return {
+      serverPass: appState.lobby.serverPass,
+      playerXp: appState.lobby.playerXp ?? 0,
+      playerLevel: appState.lobby.playerLevel ?? 1,
+    };
+  }
+  return net.getLocalProgress?.() || { serverPass: resolveServerPass({}), playerXp: 0, playerLevel: 1 };
+}
+
+function resultsContext() {
+  const prog = currentProgress();
+  return {
+    profile: appState.localProfile,
+    discord: appState.discord,
+    totalStars: getTotalCampaignStars(appState.levelProgress),
+    serverPass: prog.serverPass,
+    playerXp: prog.playerXp,
+    playerLevel: prog.playerLevel,
+    preMatchServerXp: appState.preMatchServerXp,
+    xpEarned: appState.lastMatchXp,
+    guildXpEarned: appState.lastGuildXp,
+    newlyUnlocked: appState.lastNewlyUnlocked,
+    audio,
+    lobby: appState.lobby,
+    myPlayerId: net.playerId || appState.myPlayerId,
+  };
+}
 
 const toastContainer = document.getElementById('toast-container');
 function showToast(msg) {
@@ -120,17 +165,24 @@ const sceneManager = new SceneManager(document.getElementById('game-canvas'), {
     audio.unlock();
     if (hit.type === 'station') {
       net.send({ type: 'queue_station', stationId: hit.id, replace: shiftKey });
+      hudUI.setTargetedCustomer(null);
     } else if (hit.type === 'customer') {
       net.send({ type: 'queue_customer', customerId: hit.id, replace: shiftKey });
+      hudUI.setTargetedCustomer(hit.id);
     } else if (hit.type === 'floor') {
       net.send({ type: 'walk_tile', x: hit.x, y: hit.y, replace: shiftKey });
+      hudUI.setTargetedCustomer(null);
     }
   },
   onRightClick: () => {
     if (appState.screen !== 'playing') return;
     net.send({ type: 'clear_queue' });
+    hudUI.setTargetedCustomer(null);
   },
 });
+
+const roundMood = new RoundMood();
+const versusIntro = new VersusIntro();
 
 const net = new NetworkClient({
   onConnectionChange: (connected) => {
@@ -162,7 +214,7 @@ const net = new NetworkClient({
   onLobbyState: (lobby) => {
     appState.lobby = lobby;
     if (appState.screen === 'results' && lobby.status === 'playing') {
-      resultsUI.show(appState.gameState, lobby.hostId === net.playerId);
+      resultsUI.show(appState.gameState, lobby.hostId === net.playerId, resultsContext());
     }
     if (lobby.status === 'lobby' && appState.screen !== 'lobby') {
       appState.screen = 'lobby';
@@ -175,6 +227,8 @@ const net = new NetworkClient({
     updateLobbyPreview();
   },
   onGameStarted: (msg) => {
+    roundMood.reset();
+    versusIntro.reset(true);
     appState.screen = 'playing';
     appState.lastPhase = null;
     appState.lastCountdownNum = null;
@@ -196,10 +250,12 @@ const net = new NetworkClient({
     }
 
     sceneManager.syncState(state, net.playerId || appState.myPlayerId);
+    roundMood.update(sceneManager, state);
 
     // Handle countdown audio cues
     if (state.phase === 'countdown') {
-      const n = state.countdownTimer > 1.6 ? 3 : state.countdownTimer > 0.8 ? 2 : state.countdownTimer > 0.15 ? 1 : 0;
+      const s = state.hasTeams ? 1.25 : 1;
+      const n = state.countdownTimer > 1.6 * s ? 3 : state.countdownTimer > 0.8 * s ? 2 : state.countdownTimer > 0.15 ? 1 : 0;
       if (n !== appState.lastCountdownNum) {
         appState.lastCountdownNum = n;
         audio.playCountdown(n === 0);
@@ -220,26 +276,43 @@ const net = new NetworkClient({
       appState.screen = 'results';
       audio.stopMusic();
       audio.playVictory();
-      if (!state.isVersus && state.levelId) {
-        appState.levelProgress = saveLevelResult(
-          state.levelId,
-          state.starsEarned || 0,
-          state.teams.coop?.score || 0
-        );
+      const myId = net.playerId || appState.myPlayerId;
+      if (isShowdownMode(state.mode)) {
+        const myChef = (state.chefs || []).find((c) => c.id === myId);
+        const earned = myChef ? matchXp(state, myChef) : 0;
+        const guildEarned = (state.chefs || []).reduce((sum, c) => sum + matchXp(state, c), 0);
+        const curPass = currentProgress().serverPass;
+        const prevXp = appState.preMatchServerXp ?? curPass.xp;
+        const nextXp = curPass.xp > prevXp ? curPass.xp : prevXp + guildEarned;
+        appState.lastMatchXp = earned;
+        appState.lastGuildXp = guildEarned;
+        appState.lastNewlyUnlocked = computeNewlyUnlocked(prevXp, nextXp);
+      } else {
+        appState.lastMatchXp = 0;
+        appState.lastGuildXp = 0;
+        appState.lastNewlyUnlocked = [];
+        if (!state.isVersus && !state.hasTeams && state.levelId) {
+          appState.levelProgress = saveLevelResult(
+            state.levelId,
+            state.starsEarned || 0,
+            state.teams.coop?.score || 0
+          );
+        }
       }
-      const isHost = !appState.lobby || appState.lobby.hostId === (net.playerId || appState.myPlayerId);
+      const isHost = !appState.lobby || appState.lobby.hostId === myId;
       lobbyUI.hide();
-      resultsUI.show(state, isHost);
+      resultsUI.show(state, isHost, resultsContext());
     }
     appState.lastPhase = state.phase;
 
     hudUI.renderHud(state, net.playerId || appState.myPlayerId, audio);
+    versusIntro.update(state, net.playerId || appState.myPlayerId);
   },
   onCheerEmote: (msg) => {
     hudUI.spawnCheerEmote(msg.from, msg.emote);
   },
   onError: (message) => {
-    showToast(message);
+    showToast(message || 'Could not complete that action.');
   },
 });
 
@@ -264,6 +337,7 @@ function playEventSounds(events) {
     else if (ev.type === 'trash') audio.playTrash();
     else if (ev.type === 'chef_dash') audio.playDash();
     else if (ev.type === 'rush_hour') audio.playRushHour();
+    else if (ev.type === 'round_started' && !ev.rush) audio.playCountdown(true);
     else if (ev.type === 'powerup_used') audio.playPowerup();
   }
 }
@@ -282,10 +356,29 @@ const lobbyUI = new LobbyUI(
         updateLobbyPreview();
       }
     },
+    onNotify: (msg) => showToast(msg),
     onUpdateSettings: (patch) => {
-      appState.localSettings = { ...appState.localSettings, ...patch };
+      const nextMode = patch.mode ?? (appState.lobby?.settings?.mode || appState.localSettings.mode);
+      const showdown = isShowdownMode(nextMode);
+      const nextLocal = { ...appState.localSettings, ...patch };
+      if (showdown) {
+        delete nextLocal.levelId;
+        nextLocal.aiHelper = false;
+        nextLocal.enablePowerups = false;
+      } else {
+        delete nextLocal.stageId;
+      }
+      appState.localSettings = nextLocal;
       if (appState.lobby) {
-        net.send({ type: 'update_settings', settings: patch });
+        const cleanPatch = { ...patch };
+        if (showdown) {
+          delete cleanPatch.levelId;
+          delete cleanPatch.aiHelper;
+          delete cleanPatch.enablePowerups;
+        } else {
+          delete cleanPatch.stageId;
+        }
+        net.send({ type: 'update_settings', settings: cleanPatch });
       } else {
         renderLobby();
         updateLobbyPreview();
@@ -348,11 +441,39 @@ const lobbyUI = new LobbyUI(
     },
     onStartGame: () => {
       if (appState.discord?.isDiscord && !appState.lobby) return;
+      const activeSettings = appState.lobby?.settings || appState.localSettings;
+      const pass = currentProgress().serverPass;
+      const showdown = isShowdownMode(activeSettings.mode);
+      if (showdown) {
+        const st = getShowdownStage(activeSettings.stageId);
+        if (!st || !isStageUnlocked(st.id, pass.xp, pass)) {
+          const req = st ? st.unlock.xp : 0;
+          showToast(st ? `${st.name} unlocks at ${req.toLocaleString()} Server XP.` : 'Pick an unlocked stage to start.');
+          return;
+        }
+      }
+      appState.preMatchServerXp = pass.xp;
       audio.unlock();
       if (appState.lobby) {
-        net.send({ type: 'start_game' });
+        if (showdown) {
+          net.send({ type: 'start_game', stageId: activeSettings.stageId });
+        } else {
+          net.send({ type: 'start_game', levelId: activeSettings.levelId });
+        }
       } else {
-        net.startLocalGame(appState.localSettings, {
+        const { stageId: _s, levelId: _l, ...restSettings } = appState.localSettings;
+        const runSettings = showdown
+          ? {
+              ...restSettings,
+              stageId: activeSettings.stageId,
+              aiHelper: false,
+              enablePowerups: false,
+            }
+          : {
+              ...restSettings,
+              levelId: activeSettings.levelId || LEVELS[0].id,
+            };
+        net.startLocalGame(runSettings, {
           playerId: appState.discord?.user?.id || 'local_chef',
           name: appState.localProfile.name,
           avatarUrl: appState.localProfile.avatarUrl,
@@ -383,7 +504,7 @@ const hudUI = new HudUI(
   document.getElementById('cheer-layer'),
   {
     onClickCustomerTicket: (custId) => net.send({ type: 'queue_customer', customerId: custId, replace: false }),
-    onOpenRecipes: (restId) => lobbyUI.openRecipesModal(restId),
+    onOpenRecipes: (restId, mode) => lobbyUI.openRecipesModal(restId, mode),
     onToggleMusic: () => {
       audio.unlock();
       audio.setMusicEnabled(!audio.musicEnabled);
@@ -433,8 +554,9 @@ const resultsUI = new ResultsUI(document.getElementById('results-root'), {
   onNextLevel: (nextLevel) => {
     if (!nextLevel) return;
     resultsUI.hide();
+    const { stageId: _s, ...restSettings } = appState.localSettings;
     appState.localSettings = {
-      ...appState.localSettings,
+      ...restSettings,
       levelId: nextLevel.id,
       restaurantId: nextLevel.restaurantId,
     };
@@ -454,10 +576,19 @@ const resultsUI = new ResultsUI(document.getElementById('results-root'), {
   },
   onPlayAgain: () => {
     resultsUI.hide();
+    const activeSettings = appState.lobby?.settings || appState.localSettings;
+    const pass = currentProgress().serverPass;
+    const showdown = isShowdownMode(activeSettings.mode);
+    appState.preMatchServerXp = pass.xp;
     if (appState.lobby) {
-      net.send({ type: 'start_game' });
+      if (showdown) net.send({ type: 'start_game', stageId: activeSettings.stageId });
+      else net.send({ type: 'start_game', levelId: activeSettings.levelId });
     } else {
-      net.startLocalGame(appState.localSettings, {
+      const { stageId: _s, levelId: _l, ...restSettings } = appState.localSettings;
+      const runSettings = showdown
+        ? { ...restSettings, stageId: activeSettings.stageId, aiHelper: false, enablePowerups: false }
+        : { ...restSettings, levelId: activeSettings.levelId || LEVELS[0].id };
+      net.startLocalGame(runSettings, {
         playerId: appState.discord?.user?.id || 'local_chef',
         name: appState.localProfile.name,
         avatarUrl: appState.localProfile.avatarUrl,
@@ -484,9 +615,48 @@ const resultsUI = new ResultsUI(document.getElementById('results-root'), {
     }
   },
   onOpenLeaderboard: () => lobbyUI.openLeaderboardModal(),
+  onOpenUnlocks: () => lobbyUI.openServerUnlocksModal(resultsContext()),
+  onFetchLeaderboard: (params) => net.fetchLeaderboard(params),
+  onOpenHelp: (restaurantId, mode) => lobbyUI.openRecipesModal(restaurantId || appState.localSettings.restaurantId, mode),
+  onToggleSfx: () => {
+    audio.unlock();
+    audio.setSfxEnabled(!audio.sfxEnabled);
+  },
+  onInviteCrew: async () => {
+    const sdk = appState.discord?.sdk;
+    if (appState.discord?.isDiscord) {
+      if (sdk?.guildId) {
+        try {
+          await sdk.commands.openInviteDialog();
+          return;
+        } catch {
+          // The native dialog requires Create Invite permission.
+        }
+      }
+      showToast('Ask your friend to open this call and select Join Activity.');
+    } else if (appState.lobby?.roomCode) {
+      const code = appState.lobby.roomCode;
+      const url = `${window.location.origin}${window.location.pathname}?room=${code}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast(`Invite link copied! Room ${code}`);
+      } catch {
+        showToast(`Share room code: ${code}`);
+      }
+    } else if (isShowdownMode(appState.gameState?.mode || appState.localSettings.mode)) {
+      resultsUI.h.onBackToLobby?.();
+      lobbyUI.drawer = 'crew';
+      renderLobby();
+    } else {
+      appState.localSettings = { ...appState.localSettings, aiHelper: true };
+      resultsUI.h.onBackToLobby?.();
+      showToast('AI Sous-Chef added to your crew!');
+    }
+  },
 });
 
 function renderLobby() {
+  const prog = currentProgress();
   lobbyUI.render({
     discord: appState.discord || { isDiscord: false, guildName: 'Kitchen Crew' },
     connected: appState.connected,
@@ -496,16 +666,26 @@ function renderLobby() {
     localSettings: appState.localSettings,
     levelProgress: appState.levelProgress,
     totalStars: getTotalCampaignStars(appState.levelProgress),
+    serverPass: prog.serverPass,
+    playerXp: prog.playerXp,
+    playerLevel: prog.playerLevel,
     audio,
   });
 }
 
 function updateLobbyPreview() {
   if (appState.screen !== 'lobby') return;
+  roundMood.reset(); // every return to the lobby passes through here
+  versusIntro.reset();
   const activeSettings = appState.lobby?.settings || appState.localSettings;
-  const activeLevel = getLevelById(activeSettings.levelId) || LEVELS[0];
-  const restId = activeLevel?.restaurantId || activeSettings.restaurantId;
-  const layout = buildKitchenLayout(restId, false, activeLevel?.layout || null);
+  const showdown = isShowdownMode(activeSettings.mode);
+  const activeStage = showdown ? getShowdownStage(activeSettings.stageId) : null;
+  const activeLevel = !showdown ? (getLevelById(activeSettings.levelId) || LEVELS[0]) : null;
+  const rawRestId = showdown
+    ? (activeStage?.restaurantId || 'burger_diner')
+    : (activeLevel?.restaurantId || activeSettings.restaurantId);
+  const restId = rawRestId === 'happy_hour' ? 'burger_diner' : (rawRestId || 'burger_diner');
+  const layout = buildKitchenLayout(restId, false, activeStage?.layout || activeLevel?.layout || null);
   const spawns = layout.spawns.coop;
 
   const sigDishes = {
@@ -530,6 +710,7 @@ function updateLobbyPreview() {
         name: m.name,
         species: m.species,
         hat: m.hat,
+        avatarUrl: m.avatarUrl,
         apronColor: m.apronColor,
         x: spawns[i % spawns.length].x + 0.5,
         y: spawns[i % spawns.length].y + 0.5,
@@ -539,6 +720,7 @@ function updateLobbyPreview() {
     : [
         {
           id: 'preview_me',
+          avatarUrl: appState.localProfile.avatarUrl,
           name: appState.localProfile.name,
           species: appState.localProfile.species,
           hat: appState.localProfile.hat,
@@ -561,7 +743,7 @@ function updateLobbyPreview() {
         },
       ];
 
-  sceneManager.setPreviewRestaurant(restId, layout.stations, previewChefs, activeLevel?.id || null);
+  sceneManager.setPreviewRestaurant(restId, layout, previewChefs, activeLevel?.id || null);
 }
 
 // ==================== KEYBOARD CONTROLS ====================
@@ -606,6 +788,7 @@ window.addEventListener('keydown', (e) => {
     net.send({ type: 'powerup' });
   } else if (e.code === 'Escape') {
     net.send({ type: 'clear_queue' });
+    hudUI.setTargetedCustomer(null);
     lobbyUI.closeModal();
   } else if (e.key >= '1' && e.key <= '6') {
     const c = CALLOUTS[Number(e.key) - 1];
@@ -641,6 +824,7 @@ function animate(now) {
 
 // ==================== BOOTSTRAP ====================
 async function boot() {
+  const modelLoad = preloadPilotModels();
   const discordCtx = await initDiscordContext();
   appState.discord = discordCtx;
   appState.myPlayerId = discordCtx.user.id;
@@ -652,8 +836,17 @@ async function boot() {
     avatarUrl: discordCtx.user.avatarUrl || null,
   };
 
+  // Let the first kitchen use the pack without holding up a slow Activity connection.
+  let timeoutId;
+  await Promise.race([modelLoad, new Promise((resolve) => { timeoutId = setTimeout(resolve, 2500); })]);
+  clearTimeout(timeoutId);
   renderLobby();
   updateLobbyPreview();
+  if (!pilotModelsReady()) {
+    modelLoad.then(() => {
+      if (pilotModelsReady() && appState.screen === 'lobby') updateLobbyPreview();
+    });
+  }
   requestAnimationFrame(animate);
 
   net.connect();
