@@ -1,284 +1,132 @@
 import * as THREE from 'three';
-import { CHEF_SPECIES, CHEF_HATS } from '@shared/constants.js';
+import { CHEF_SPECIES } from '@shared/constants.js';
 import { createFoodMesh } from './FoodModels.js';
+import { bakeGroup, std } from './RenderUtils.js';
+import { chefUniform, helmet, serviceHat, retireFigure } from './HumanParts.js';
+import { CAMPAIGN_ART } from './RestaurantArt.js';
+import { blobShadow } from './RoomParts.js';
+import {getFallbackTexture,getLoadedAvatarTexture,loadAvatarTexture,makeCanvas,SELF_RING_COLOR} from './AvatarTextures.js';
+export {resolveAvatarSource,loadAvatarTexture} from './AvatarTextures.js';
 
-function std(color, roughness = 0.55, metalness = 0.05) {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+export function setChefAvatar(chefObj,avatarUrl){
+  const url=avatarUrl||null;
+  if(chefObj.avatarUrl===url&&chefObj.faceMat.map)return;
+  chefObj.avatarUrl=url;
+  const loaded=getLoadedAvatarTexture(url);
+  chefObj.faceMat.map=loaded||chefObj.fallbackTex;chefObj.faceMat.needsUpdate=true;
+  if(url&&!loaded)loadAvatarTexture(url).then(tex=>{
+    if(tex&&chefObj.avatarUrl===url){chefObj.faceMat.map=tex;chefObj.faceMat.needsUpdate=true}
+  });
 }
-
-function buildHat(hatId) {
-  const g = new THREE.Group();
-  const def = CHEF_HATS.find((h) => h.id === hatId) || CHEF_HATS[0];
-
-  if (hatId === 'crown') {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.14, 8), std('#ffd147', 0.25, 0.6));
-    band.position.y = 0.07;
-    g.add(band);
-    for (let i = 0; i < 5; i++) {
-      const ang = (i / 5) * Math.PI * 2;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.11, 4), std('#ffdf6b', 0.2, 0.65));
-      tip.position.set(Math.cos(ang) * 0.14, 0.16, Math.sin(ang) * 0.14);
-      g.add(tip);
-    }
-    return g;
-  }
-
-  if (hatId === 'headband') {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.04, 8, 16), std('#e0423f', 0.5));
-    band.rotation.x = Math.PI / 2;
-    band.position.y = -0.05;
-    g.add(band);
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), std('#ffffff', 0.5));
-    knot.position.set(0, -0.05, 0.25);
-    g.add(knot);
-    return g;
-  }
-
-  if (hatId === 'beret') {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), std('#c93855', 0.7));
-    cap.scale.set(1.1, 0.45, 1.1);
-    cap.position.set(0.03, 0.06, 0);
-    cap.rotation.z = -0.15;
-    g.add(cap);
-    const nub = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 6), std('#99243b', 0.7));
-    nub.position.set(0.05, 0.18, 0);
-    g.add(nub);
-    return g;
-  }
-
-  if (hatId === 'party') {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 12), std('#34b6e8', 0.45));
-    cone.position.y = 0.17;
-    g.add(cone);
-    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), std('#ffd147', 0.6));
-    pom.position.y = 0.35;
-    g.add(pom);
-    return g;
-  }
-
-  // Default: Classic Puffy Chef Toque!
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.19, 0.16, 14), std(def.color, 0.6));
-  brim.position.y = 0.08;
-  brim.castShadow = true;
-  g.add(brim);
-
-  const puffOffsets = [[0, 0.24, 0, 0.17], [0.11, 0.22, 0.07, 0.13], [-0.11, 0.22, 0.07, 0.13], [0.11, 0.22, -0.07, 0.13], [-0.11, 0.22, -0.07, 0.13]];
-  for (const [px, py, pz, r] of puffOffsets) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), std('#ffffff', 0.6));
-    puff.position.set(px, py, pz);
-    puff.castShadow = true;
-    g.add(puff);
-  }
-  return g;
+function createNameTagSprite(name,isSelf){
+  const text=String(name||'Chef').slice(0,24),H=96,font='900 58px system-ui, -apple-system, "Segoe UI", sans-serif';
+  const measure=makeCanvas(8,8).getContext('2d');measure.font=font;
+  const W=Math.min(1024,Math.max(64,Math.ceil(measure.measureText(text).width)+32)),canvas=makeCanvas(W,H),ctx=canvas.getContext('2d');
+  ctx.font=font;ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=14;
+  ctx.strokeStyle='rgba(12, 14, 20, 0.92)';ctx.strokeText(text,14,H/2+3);
+  ctx.fillStyle=isSelf?'#eafff0':'#ffffff';ctx.fillText(text,14,H/2+3);
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
+  sprite.scale.set(.37*W/H,.37,1);sprite.center.set(0,.5);sprite.renderOrder=20;
+  sprite.userData.nameText=text;sprite.userData.isSelf=isSelf;return sprite;
 }
-
-export function buildAnimalHead(speciesId) {
-  const sp = CHEF_SPECIES.find((s) => s.id === speciesId) || CHEF_SPECIES[0];
-  const head = new THREE.Group();
-
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 14), std(sp.primary, 0.65));
-  skull.castShadow = true;
-  head.add(skull);
-
-  // Cute snout
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), std(sp.secondary, 0.6));
-  snout.scale.set(1.15, 0.8, 0.9);
-  snout.position.set(0, -0.04, 0.20);
-  head.add(snout);
-
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), std(sp.nose, 0.3));
-  nose.position.set(0, -0.015, 0.285);
-  head.add(nose);
-
-  // Species-specific markings & ears!
-  if (speciesId === 'raccoon') {
-    // Signature Chef Showdown Ricky Raccoon dark mask!
-    const maskL = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), std('#2c3038', 0.6));
-    maskL.scale.set(1.25, 0.85, 0.55);
-    maskL.position.set(-0.095, 0.035, 0.205);
-    const maskR = maskL.clone();
-    maskR.position.x = 0.095;
-    head.add(maskL, maskR);
-  } else if (speciesId === 'panda') {
-    const patchL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), std('#1d2128', 0.65));
-    patchL.scale.set(1.0, 1.15, 0.5);
-    patchL.position.set(-0.095, 0.04, 0.21);
-    const patchR = patchL.clone();
-    patchR.position.x = 0.095;
-    head.add(patchL, patchR);
-  }
-
-  // Glossy expressive eyes
-  const eyeGeo = new THREE.SphereGeometry(0.034, 8, 8);
-  const eyeMat = std('#181a1f', 0.15, 0.2);
-  const eyeY = speciesId === 'frog' ? 0.16 : 0.04;
-  const eyeZ = speciesId === 'frog' ? 0.15 : 0.225;
-  const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-  eyeL.position.set(-0.095, eyeY, eyeZ);
-  const eyeR = eyeL.clone();
-  eyeR.position.x = 0.095;
-  head.add(eyeL, eyeR);
-
-  // Little specular sparkle dots
-  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const gL = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), glintMat);
-  gL.position.set(-0.085, eyeY + 0.012, eyeZ + 0.028);
-  const gR = gL.clone();
-  gR.position.x = 0.105;
-  head.add(gL, gR);
-
-  // Ears per species
-  if (speciesId === 'bunny') {
-    for (const sx of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.22, 6, 8), std(sp.primary, 0.65));
-      ear.position.set(sx * 0.11, 0.30, -0.02);
-      ear.rotation.z = sx * -0.14;
-      head.add(ear);
-    }
-  } else if (speciesId === 'fox' || speciesId === 'cat') {
-    for (const sx of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.19, 4), std(sp.primary, 0.65));
-      ear.position.set(sx * 0.15, 0.21, -0.01);
-      ear.rotation.z = sx * -0.26;
-      head.add(ear);
-    }
-  } else if (speciesId === 'dog') {
-    for (const sx of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.15, 5, 8), std(sp.accent, 0.65));
-      ear.position.set(sx * 0.22, 0.02, 0);
-      ear.rotation.z = sx * 0.22;
-      head.add(ear);
-    }
-  } else if (speciesId === 'frog') {
-    for (const sx of [-1, 1]) {
-      const bulge = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), std(sp.primary, 0.5));
-      bulge.position.set(sx * 0.11, 0.18, 0.11);
-      head.add(bulge);
-    }
-  } else {
-    // Raccoon, Bear, Panda: adorable round ears!
-    const earCol = speciesId === 'panda' ? '#1d2128' : sp.primary;
-    for (const sx of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), std(earCol, 0.65));
-      ear.scale.set(1, 1, 0.55);
-      ear.position.set(sx * 0.17, 0.20, -0.02);
-      head.add(ear);
-    }
-  }
-
-  return head;
+export function setChefNameTag(chefObj,name,isSelf){
+  const text=String(name||'Chef').slice(0,24),cur=chefObj.nameTag;
+  if(cur&&cur.userData.nameText===text&&cur.userData.isSelf===isSelf)return;
+  if(cur){chefObj.root.remove(cur);cur.material.map?.dispose();cur.material.dispose()}
+  chefObj.nameTag=createNameTagSprite(text,isSelf);chefObj.root.add(chefObj.nameTag);
 }
-
-export function createChefModel(chefData) {
-  const root = new THREE.Group();
-  const sp = CHEF_SPECIES.find((s) => s.id === chefData.species) || CHEF_SPECIES[0];
-
-  // Soft player color ground ring
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.30, 0.39, 24),
-    new THREE.MeshBasicMaterial({ color: chefData.apronColor || '#e6493a', side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.02;
-  root.add(ring);
-
-  const bodyGroup = new THREE.Group();
-  root.add(bodyGroup);
-
-  // Feet
-  const footGeo = new THREE.CapsuleGeometry(0.075, 0.08, 4, 8);
-  const footMat = std(sp.accent, 0.6);
-  const footL = new THREE.Mesh(footGeo, footMat);
-  footL.position.set(-0.11, 0.10, 0);
-  footL.castShadow = true;
-  const footR = new THREE.Mesh(footGeo, footMat);
-  footR.position.set(0.11, 0.10, 0);
-  footR.castShadow = true;
-  bodyGroup.add(footL, footR);
-
-  // Crisp white chef coat torso
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 0.44, 14), std('#ffffff', 0.55));
-  torso.position.y = 0.40;
-  torso.castShadow = true;
-  bodyGroup.add(torso);
-
-  // Colored apron front
-  const apron = new THREE.Mesh(
-    new THREE.BoxGeometry(0.28, 0.34, 0.06),
-    std(chefData.apronColor || '#e6493a', 0.55)
-  );
-  apron.position.set(0, 0.36, 0.20);
-  bodyGroup.add(apron);
-
-  // Cute tail on the back (especially raccoon/fox/cat!)
-  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.18, 5, 8), std(sp.primary, 0.65));
-  tail.position.set(0, 0.26, -0.25);
-  tail.rotation.x = -0.8;
-  bodyGroup.add(tail);
-
-  // Head + Hat
-  const head = buildAnimalHead(chefData.species);
-  head.position.y = 0.80;
-  bodyGroup.add(head);
-
-  const hat = buildHat(chefData.hat);
-  hat.position.y = 0.21;
-  head.add(hat);
-
-  // Articulated Arms + Left/Right Hand Item Anchors
-  const armGeo = new THREE.CapsuleGeometry(0.06, 0.20, 4, 8);
-  const armMat = std('#ffffff', 0.55);
-
-  const armL = new THREE.Group();
-  armL.position.set(-0.24, 0.52, 0);
-  const armLMesh = new THREE.Mesh(armGeo, armMat);
-  armLMesh.position.y = -0.10;
-  armL.add(armLMesh);
-  bodyGroup.add(armL);
-
-  const armR = new THREE.Group();
-  armR.position.set(0.24, 0.52, 0);
-  const armRMesh = new THREE.Mesh(armGeo, armMat);
-  armRMesh.position.y = -0.10;
-  armR.add(armRMesh);
-  bodyGroup.add(armR);
-
-  // Two clear hand anchors in front of the chef (Left hand + Right hand)
-  const handAnchorL = new THREE.Group();
-  handAnchorL.position.set(-0.20, 0.52, 0.34);
-  const handAnchorR = new THREE.Group();
-  handAnchorR.position.set(0.20, 0.52, 0.34);
-  bodyGroup.add(handAnchorL, handAnchorR);
-
-  return {
-    root,
-    bodyGroup,
-    head,
-    footL,
-    footR,
-    armL,
-    armR,
-    handAnchors: [handAnchorL, handAnchorR],
-    heldIds: [null, null],
-    animPhase: Math.random() * Math.PI * 2,
-    species: chefData.species,
-    hat: chefData.hat,
-    apronColor: chefData.apronColor,
+export function updateChefNameTagPosition(chefObj,side=1){
+  if(!chefObj.nameTag)return;
+  const yaw=chefObj.root.rotation.y,scale=chefObj.bodyGroup.scale.y,d=side*.32*scale;
+  chefObj.nameTag.center.x=side<0?1:0;
+  chefObj.nameTag.position.set(d*Math.cos(yaw),.95*scale,d*Math.sin(yaw));
+}
+export function buildAnimalHead(speciesId){
+  const sp=CHEF_SPECIES.find(s=>s.id===speciesId)||CHEF_SPECIES[0],head=new THREE.Group();
+  head.add(new THREE.Mesh(new THREE.SphereGeometry(.25,16,14),std(sp.primary,.65)));return head;
+}
+function buildHat(id,accent){
+  if(!['beret','party','crown'].includes(id))return serviceHat(id,accent);
+  const g=new THREE.Group(),place=(geometry,mat,x,y,z)=>{
+    const obj=new THREE.Mesh(geometry,mat);obj.position.set(x,y,z);g.add(obj);return obj;
   };
-}
-
-export function syncChefHeldMeshes(chefObj, hands) {
-  for (let i = 0; i < 2; i++) {
-    const nextId = hands[i] || null;
-    if (chefObj.heldIds[i] !== nextId) {
-      chefObj.heldIds[i] = nextId;
-      const anchor = chefObj.handAnchors[i];
-      while (anchor.children.length > 0) anchor.remove(anchor.children[0]);
-      if (nextId) {
-        const mesh = createFoodMesh(nextId);
-        mesh.scale.setScalar(0.95);
-        anchor.add(mesh);
-      }
+  if(id==='beret'){
+    const cap=place(new THREE.SphereGeometry(.15,20,12),std('#bd3d58',.85),.023,.038,-.01);
+    cap.scale.set(1.1,.37,.96);cap.rotation.z=-.18;
+    place(new THREE.CylinderGeometry(.012,.015,.04,8),std('#89283f'),.039,.103,-.01);
+  }else if(id==='party'){
+    const cap=place(new THREE.ConeGeometry(.098,.23,18),std('#38bcd8'),0,.114,0);
+    for (let i=0;i<3;i++){
+      const ribbon=place(new THREE.TorusGeometry(.079-i*.019,.007,6,20),std('#ffd261'),0,.043+i*.045,0);
+      ribbon.rotation.x=Math.PI/2;
     }
+    place(new THREE.SphereGeometry(.027,12,8),std('#ffd261'),0,.231,0);
+    cap.castShadow=true;
+  }else{
+    const gold=std('#ffd147',.27,.58);
+    place(new THREE.CylinderGeometry(.118,.112,.071,20),gold,0,.036,0);
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5;
+      place(new THREE.ConeGeometry(.032,.078,4),gold,Math.cos(a)*.093,.097,Math.sin(a)*.093);
+      place(new THREE.SphereGeometry(.013,8,6),std(i%2?'#e64b53':'#2bb8d3'),Math.cos(a)*.116,.039,Math.sin(a)*.116);
+    }
+  }
+  bakeGroup(g,{castShadow:true});return g;
+}
+export function createChefModel(chefData,opts={}){
+  const isSelf=Boolean(opts.isSelf),accent=chefData.apronColor||'#e6493a',root=new THREE.Group();
+  const ringMat=new THREE.MeshBasicMaterial({color:accent,side:THREE.DoubleSide,transparent:true,opacity:.6,depthWrite:false,toneMapped:false});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.34,.44,40),ringMat);
+  ring.rotation.x=-Math.PI/2;ring.position.y=opts.compact?.054:.022;ring.renderOrder=1;root.add(ring);
+  const glowMat=new THREE.MeshBasicMaterial({color:SELF_RING_COLOR,transparent:true,opacity:0,depthWrite:false,toneMapped:false});
+  const glow=new THREE.Mesh(new THREE.CircleGeometry(.54,40),glowMat);
+  glow.rotation.x=-Math.PI/2;glow.position.y=opts.compact?.05:.018;root.add(glow);
+
+  const contact=blobShadow(1.5,1.1,.5);contact.position.set(0,(opts.compact?.054:.022)-.006,.06);root.add(contact);
+  const bodyGroup=new THREE.Group(),figurePlane=new THREE.Group();
+  root.add(figurePlane);figurePlane.add(bodyGroup);bodyGroup.scale.setScalar(opts.compact?2.42:1.72);
+  const fallbackTex=getFallbackTexture({name:chefData.name,species:chefData.species,apronColor:accent,isAI:Boolean(chefData.isAI)});
+  // Illustrated portraits are cut out, so the room shows through the glass round the hair.
+  const faceMat=new THREE.MeshBasicMaterial({map:fallbackTex,toneMapped:false,alphaTest:.5});
+  const id=chefData.hat||'toque',hat=buildHat(id,accent);
+  const {head,portrait,port}=helmet(faceMat,accent,hat,id);
+  const rig=chefUniform(accent,CAMPAIGN_ART[opts.restaurantId]?.uniform);
+  const {legL,legR,armL,armR}=rig;
+  bodyGroup.add(rig.torso,head,legL,legR,armL,armR);
+  const elbows=[rig.elbowL,rig.elbowR],handAnchors=elbows.map((e,i)=>{
+    const anchor=new THREE.Group();anchor.position.set(i?-.025:.025,-.193,.139);
+    e.add(anchor);return anchor;
+  });
+  const obj={root,bodyGroup,figurePlane,head,legL,legR,footL:legL,footR:legR,armL,armR,ring,ringMat,glow,glowMat,faceMat,portrait,port,
+    elbows,knees:[rig.kneeL,rig.kneeR],trousers:[rig.trouserL,rig.trouserR],fallbackTex,avatarUrl:undefined,nameTag:null,isSelf:null,
+    handAnchors,animatedHands:true,restaurantId:opts.restaurantId,heldIds:[null,null],animPhase:Math.random()*Math.PI*2,
+    species:chefData.species,hat:chefData.hat,hatMesh:hat,hatRest:hat.position.clone(),apronColor:chefData.apronColor,isAI:Boolean(chefData.isAI)};
+  setChefSelf(obj,isSelf);setChefAvatar(obj,chefData.avatarUrl||null);setChefNameTag(obj,chefData.name,isSelf);
+  updateChefNameTagPosition(obj);retireFigure(root);
+  root.addEventListener('removed',()=>{obj.nameTag?.material.map?.dispose();obj.nameTag?.material.dispose()});
+  return obj;
+}
+export function setChefSelf(chefObj,isSelf){
+  const self=Boolean(isSelf);if(chefObj.isSelf===self)return;
+  chefObj.isSelf=self;chefObj.ringMat.color.set(self?SELF_RING_COLOR:chefObj.apronColor||'#e6493a');
+  chefObj.ringMat.opacity=self?.95:.6;chefObj.glowMat.opacity=self?.2:0;chefObj.glow.visible=self;
+}
+const _eye=new THREE.Vector3();
+// The picture always looks straight into the lens, so the ball never shows its back.
+export function updateChefHeadBillboard(chefObj,camera){
+  chefObj.head.rotation.x=-.12;chefObj.head.rotation.y=-chefObj.root.rotation.y;
+  if(!camera||!chefObj.port)return;
+  chefObj.portrait.updateWorldMatrix(true,false);
+  chefObj.portrait.worldToLocal(_eye.copy(camera.position)).normalize();
+  chefObj.port.rotation.set(THREE.MathUtils.clamp(Math.atan2(-_eye.y,_eye.z),-.82,-.2),THREE.MathUtils.clamp(Math.asin(_eye.x),-.4,.4),0);
+}
+export function syncChefHeldMeshes(chefObj,hands){
+  for(let i=0;i<2;i++){
+    const nextId=hands[i]||null;
+    if(chefObj.heldIds[i]===nextId)continue;
+    chefObj.heldIds[i]=nextId;const anchor=chefObj.handAnchors[i];
+    while(anchor.children.length)anchor.remove(anchor.children[0]);
+    if(nextId){const mesh=createFoodMesh(nextId,chefObj.restaurantId);mesh.scale.setScalar(.8);anchor.add(mesh)}
   }
 }

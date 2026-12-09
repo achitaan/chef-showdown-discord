@@ -9,6 +9,9 @@
 //   Divider Wall: x = 11 (decorative red/blue rope barrier + duel podium!)
 //   Blue Kitchen: x = 12..22 (exact fair layout, identical coordinates shifted by +12!)
 
+import { getShowdownStage } from './showdownStages.js';
+import { buildMeasuredShowdownLayout } from './showdownLayouts.js';
+
 export const SINGLE_WIDTH = 11;
 export const SINGLE_HEIGHT = 7;
 export const PVP_GAP = 1;
@@ -65,16 +68,10 @@ function makeBaseKitchen(spec, layoutOptions = null) {
     }
   });
 
-  // === INTERIOR FLOOR STATIONS (custom per-level map or default center prep island) ===
-  if (layoutOptions && Array.isArray(layoutOptions.interiorStations)) {
-    for (const cell of layoutOptions.interiorStations) {
-      const { x, y, type, ...extra } = cell;
-      add(x, y, type, extra);
-    }
-  } else {
-    spec.centerIsland.forEach((cell, idx) => {
-      add(3 + idx, 3, cell.type, cell.extra || {});
-    });
+  const interior = layoutOptions?.interiorStations ??
+    spec.centerIsland.map((cell, idx) => ({ ...cell, x: 3 + idx, y: 3 }));
+  if (!layoutOptions?.perimeterOnly) {
+    for (const { x, y, type, ...extra } of interior) add(x, y, type, extra);
   }
 
   // === BACK WALL (y = 6, x = 0..10): Hot appliances, trash & fire extinguisher ===
@@ -83,6 +80,20 @@ function makeBaseKitchen(spec, layoutOptions = null) {
     const chosen = overrides[x] || cell;
     add(x, 6, chosen.type, chosen.extra || {});
   });
+
+  if (layoutOptions?.perimeterOnly) {
+    // Move functional prep equipment onto the nearest free length of worktop.
+    // Outside corners have no cardinal interaction tile, so keep those clear.
+    const worktops = stations.filter(s => s.type === 'counter' && s.y > 0 &&
+      !(s.y === SINGLE_HEIGHT-1 && (s.x === 0 || s.x === SINGLE_WIDTH-1)));
+    for (const { x, y, type, ...extra } of interior) {
+      if (type === 'counter' || type === 'pillar') continue;
+      if (!worktops.length) throw new Error('No perimeter worktop available for ' + type + ' in ' + spec.id);
+      const distance = slot => Math.abs(slot.x - x) + Math.abs(slot.y - y);
+      worktops.sort((a, b) => distance(a) - distance(b));
+      Object.assign(worktops.shift(), { type, ...extra });
+    }
+  }
 
   // Build up to 8 guaranteed walkable, non-overlapping spawn points
   const preferredSpawns = layoutOptions?.spawns || [
@@ -134,7 +145,12 @@ function makeBaseKitchen(spec, layoutOptions = null) {
   };
 }
 
-const KITCHEN_SPECS = {
+export const KITCHEN_SPECS = {
+  happy_hour: {
+    id: 'happy_hour',
+    leftCrates: [], rightWall: [], // Drinks come straight from the six generators.
+    defaultLayout: getShowdownStage('sa_happy_pro').layout,
+  },
   burger_diner: {
     id: 'burger_diner',
     drinkStation: 'soda_machine',
@@ -679,39 +695,69 @@ export const MAP_ARCHETYPES = {
   ],
 };
 
+// Each array follows a working edge. The corners stay clear for the curved worktop.
+function makeServiceKitchen(spec, rails, extraSpawns = []) {
+  const diner = spec.id === 'burger_diner';
+  const ingredients = [...spec.leftCrates, ...spec.rightWall].filter(cell => cell?.item);
+  const left = rails?.left ?? (diner ? ['bun','grill','raw_patty','grill'] : ['raw_salmon','chopping_board','raw_tuna','chopping_board']);
+  const right = rails?.right ?? (diner ? ['raw_fries','fryer','soda_machine','cheese'] : ['raw_rice','rice_cooker','tea_brewer','counter']);
+  const front = rails?.front ?? (diner ? ['lettuce','chopping_board','tomato','trash','extinguisher_stand'] :
+    ['nori','avocado','cucumber','trash','extinguisher_stand']);
+  const width = 8, height = 10;
+  const stations = [];
+  function place(x, y, kind, extra = {}) {
+    const ingredient = ingredients.find(cell => cell.item === kind);
+    const contents = ingredient ? { type: 'crate', item: kind, label: ingredient.label } : { type: kind };
+    stations.push({ id: 'st_' + x + '_' + y, x, y, ...contents, ...extra });
+  }
+  let slotIndex = 0;
+  for (let x = 0; x < width; x++) {
+    if ([1,2,width-3,width-2].includes(x)) place(x, 0, 'serve_window', { slotIndex: slotIndex++ });
+    else place(x, 0, 'counter');
+    place(x, height-1, front[x-1] || 'counter');
+  }
+  for (let y = 1; y < height-1; y++) {
+    const index = Math.floor((y-1)/2);
+    place(0, y, y % 2 ? left[index] : 'counter');
+    place(width-1, y, y % 2 ? 'counter' : right[index]);
+  }
+  const spawns = [[3,4],[4,6],[2,6],[4,2],[1,4],[5,4],[2,2],[3,7],...extraSpawns].map(([x,y]) => ({x,y}));
+  return { width, height, stations, spawns };
+}
+
 export function buildKitchenLayout(restaurantId, isVersus = false, layoutOptions = null) {
-  const spec = KITCHEN_SPECS[restaurantId] || KITCHEN_SPECS.burger_diner;
-  const single = makeBaseKitchen(spec, layoutOptions);
+  if (!Object.hasOwn(KITCHEN_SPECS,restaurantId)) throw new Error(`Unknown kitchen: ${restaurantId}`);
+  const spec = KITCHEN_SPECS[restaurantId];
+  layoutOptions ??= spec.defaultLayout;
+  if (layoutOptions?.measuredMap) {
+    if (isVersus) throw new Error('Measured Showdown stages use one shared kitchen, not a mirrored layout');
+    return buildMeasuredShowdownLayout(layoutOptions);
+  }
+  const single = layoutOptions?.compactService ? makeServiceKitchen(spec, layoutOptions.rails,layoutOptions.extraSpawns) : makeBaseKitchen(spec, layoutOptions);
+  const slots = single.stations.filter(s => s.type === 'serve_window').map(({ slotIndex, x, y }) => ({ slotIndex, x, y }));
 
   if (!isVersus) {
     return {
-      width: SINGLE_WIDTH,
-      height: SINGLE_HEIGHT,
+      width: single.width,
+      height: single.height,
       isVersus: false,
       stations: single.stations.map((s) => ({ ...s, team: 'coop' })),
       spawns: { coop: single.spawns },
-      servingSlots: {
-        coop: [
-          { slotIndex: 0, x: 2, y: 0 },
-          { slotIndex: 1, x: 4, y: 0 },
-          { slotIndex: 2, x: 6, y: 0 },
-          { slotIndex: 3, x: 8, y: 0 },
-        ],
-      },
+      servingSlots: { coop: slots },
     };
   }
 
   // Versus mode: Team Red (left, x=0..10), Divider (x=11), Team Blue (right, x=12..22)
-  const shift = SINGLE_WIDTH + PVP_GAP;
+  const shift = single.width + PVP_GAP;
   const stations = [];
   for (const s of single.stations) {
     stations.push({ ...s, id: `red_${s.x}_${s.y}`, team: 'red' });
   }
   // Divider barrier tiles at x = 11, y = 0..6
-  for (let y = 0; y < SINGLE_HEIGHT; y++) {
+  for (let y = 0; y < single.height; y++) {
     stations.push({
-      id: `divider_${SINGLE_WIDTH}_${y}`,
-      x: SINGLE_WIDTH,
+      id: `divider_${single.width}_${y}`,
+      x: single.width,
       y,
       type: 'divider',
       team: 'neutral',
@@ -727,8 +773,8 @@ export function buildKitchenLayout(restaurantId, isVersus = false, layoutOptions
   }
 
   return {
-    width: PVP_WIDTH,
-    height: SINGLE_HEIGHT,
+    width: single.width * 2 + PVP_GAP,
+    height: single.height,
     isVersus: true,
     stations,
     spawns: {
@@ -736,18 +782,8 @@ export function buildKitchenLayout(restaurantId, isVersus = false, layoutOptions
       blue: single.spawns.map((p) => ({ x: p.x + shift, y: p.y })),
     },
     servingSlots: {
-      red: [
-        { slotIndex: 0, x: 2, y: 0 },
-        { slotIndex: 1, x: 4, y: 0 },
-        { slotIndex: 2, x: 6, y: 0 },
-        { slotIndex: 3, x: 8, y: 0 },
-      ],
-      blue: [
-        { slotIndex: 0, x: 2 + shift, y: 0 },
-        { slotIndex: 1, x: 4 + shift, y: 0 },
-        { slotIndex: 2, x: 6 + shift, y: 0 },
-        { slotIndex: 3, x: 8 + shift, y: 0 },
-      ],
+      red: slots,
+      blue: slots.map(s => ({ ...s, x: s.x + shift })),
     },
   };
 }

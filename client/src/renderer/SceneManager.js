@@ -3,33 +3,131 @@ import { RESTAURANTS } from '@shared/recipes.js';
 import { getLevelById } from '@shared/levels.js';
 import { createFoodMesh } from './FoodModels.js';
 import { createStationObject } from './StationModels.js';
-import { createChefModel, syncChefHeldMeshes } from './ChefModels.js';
-import { createCustomerModel } from './CustomerModels.js';
+import { createCounterRuns, SERVICE_COUNTER_LIFT } from './CounterRuns.js';
+import { skirtShadow, wellShadow } from './RoomParts.js';
+import { createDinerEnvironment } from './DinerModels.js';
+import { SHOWDOWN_ROOMS, createShowdownRoom } from './ShowdownRooms.js';
+import { CAMPAIGN_ART, FESTIVAL_ART, levelLighting } from './RestaurantArt.js';
+import { pilotModelsReady } from './PilotModels.js';
+import {
+  createChefModel,
+  syncChefHeldMeshes,
+  setChefAvatar,
+  setChefSelf,
+  setChefNameTag,
+  updateChefNameTagPosition,
+  updateChefHeadBillboard,
+} from './ChefModels.js';
+import { createCustomerModel, customerTicketHeight, poseCustomerArms, updateCustomerWalk } from './CustomerModels.js';
 import { ParticleSystem } from './Particles.js';
+// Burger Showdown buyers lean in a little over the pass and sway toward their
+// leading side (radians at the hip; feet, roots and queue anchors unchanged).
+const BURGER_LEAN = { pitch: .10, roll: .25 };
+// Sushi day: only the fourth buyer stands up out of the lean and sways a fixed small roll (no mirroring),
+// matching the reference's upright Q4 chest; anchors and feet stay where they are.
+const SUSHI_DAY_Q4 = { pitch: 0, roll: .15, absolute: true };
 
-function createCheckerTexture(colA, colB) {
+// Keep ingredients visible on the worktop while showing the chefs' upper bodies.
+const CAM_ELEVATION = THREE.MathUtils.degToRad(39);
+// Horizontal screen-safe extent (NDC) for the playable kitchen; vertical limits come from HUD pixels
+const FIT_X = 0.96;
+
+const vignetteTextures = new Map();
+
+// A pool of light at the pass cuts into the upper shadows. The lower corners
+// pick up the room's floor color independently of the overhead light.
+function paintEveningGrade(ctx, grade) {
+  const { smoothstep, lerp } = THREE.MathUtils;
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const edge = rgb(grade.edge), foot = rgb(grade.foot), roof = rgb(grade.roof);
+  const { width, height } = ctx.canvas;
+  const pixels = ctx.createImageData(width, height);
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1);
+    const ceiling = 1 - smoothstep(v, .02, .47);
+    const floor = smoothstep(v, .63, 1);
+    for (let x = 0; x < width; x++) {
+      const u = x / (width - 1);
+      const side = smoothstep(Math.abs(u - .5), grade.evening.market ? .21 : .24, .54);
+      const pool = Math.hypot((u - grade.evening.passX) / .48, (v - grade.evening.passY) / .38);
+      const shaded = smoothstep(pool, .25, 1.15);
+      const crownAlpha = ceiling * grade.canopy * shaded;
+      const workLights = grade.portraitRails
+        ? .86 * smoothstep(v,.31,.47) * (1-smoothstep(v,.87,.96)) : 0;
+      const edgeAlpha = side * grade.rim * (.75 + .25 * shaded) * (1-workLights);
+      const opacity = 1 - (1 - crownAlpha) * (1 - edgeAlpha) *
+        (1 - floor * grade.lower * (grade.evening.market ? side : 1));
+      const i = (y * width + x) * 4;
+      for (let k = 0; k < 3; k++) {
+        pixels.data[i + k] = lerp(lerp(edge[k], roof[k], ceiling * (1 - side)), foot[k], floor);
+      }
+      pixels.data[i + 3] = 255 * opacity;
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+}
+
+function createVignetteTexture(grade) {
+  const { edge, roof, foot, rim, canopy, lower } = grade;
+  const key = [edge, roof, foot, rim, canopy, lower, grade.side, grade.reach, grade.evening?.passX, grade.evening?.passY,grade.portraitRails,grade.clear,grade.dayWindows].join('/');
+  if (vignetteTextures.has(key)) return vignetteTextures.get(key);
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = colA;
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = colB;
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.fillRect(128, 128, 128, 128);
-  // Subtle grout lines
-  ctx.strokeStyle = 'rgba(60, 40, 25, 0.08)';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, 124, 124);
-  ctx.strokeRect(130, 2, 124, 124);
-  ctx.strokeRect(2, 130, 124, 124);
-  ctx.strokeRect(130, 130, 124, 124);
-
+  if (grade.evening) paintEveningGrade(ctx, grade);
+  else paintDayGrade(ctx, grade);
+  if(grade.dayWindows){
+    // Do not lay the purple roof shadow over the actual daylight source.
+    // The corners, pass and foreground keep their existing exposure.
+    ctx.globalCompositeOperation='destination-out';
+    ctx.save();ctx.translate(128,24);ctx.scale(1,.49);
+    const sky=ctx.createRadialGradient(0,0,10,0,0,97);
+    sky.addColorStop(0,'rgba(0,0,0,.89)');sky.addColorStop(.60,'rgba(0,0,0,.76)');sky.addColorStop(1,'transparent');
+    ctx.fillStyle=sky;ctx.fillRect(-97,-97,194,194);ctx.restore();
+    ctx.globalCompositeOperation='source-over';
+  }
   const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
+  vignetteTextures.set(key, tex);
   return tex;
+
+}
+
+function paintDayGrade(ctx, { edge, roof, foot, rim, canopy, lower, side = 0, reach, clear }) {
+  const alpha = (color, opacity) => color + Math.round(opacity * 255).toString(16).padStart(2, '0');
+  const vertical = ctx.createLinearGradient(0, 0, 0, 256);
+  vertical.addColorStop(0, alpha(roof, canopy));
+  vertical.addColorStop(.18, alpha(roof, canopy * .46));
+  vertical.addColorStop(.42, alpha(roof, 0));
+  vertical.addColorStop(.65, alpha(foot, 0));
+  vertical.addColorStop(.87, alpha(foot, lower * .5));
+  vertical.addColorStop(1, alpha(foot, lower));
+  ctx.fillStyle = vertical;
+  ctx.fillRect(0, 0, 256, 256);
+  const g = ctx.createRadialGradient(128, 132, 51, 128, 132, reach ?? (rim >= .84 ? 133 : 167));
+  g.addColorStop(0, alpha(edge, 0));
+  // 'clear' keeps the middle of the picture untinted and puts the falloff further out.
+  g.addColorStop(clear ? .4 : .27, alpha(edge, rim * (clear ? .02 : .09)));
+  g.addColorStop(clear ? .7 : .61, alpha(edge, rim * (clear ? .4 : .46)));
+  g.addColorStop(.87, alpha(edge, rim * .88));
+  g.addColorStop(1, alpha(edge, rim));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  if (side) {
+    // Extra falloff down both flanks of the room, clear of the kitchen in the middle.
+    const flanks = ctx.createLinearGradient(0, 0, 256, 0);
+    flanks.addColorStop(0, alpha(edge, side));
+    flanks.addColorStop(.13, alpha(edge, side * .86));
+    flanks.addColorStop(.23, alpha(edge, side * .5));
+    flanks.addColorStop(.33, alpha(edge, 0));
+    flanks.addColorStop(.67, alpha(edge, 0));
+    flanks.addColorStop(.77, alpha(edge, side * .5));
+    flanks.addColorStop(.87, alpha(edge, side * .86));
+    flanks.addColorStop(1, alpha(edge, side));
+    ctx.fillStyle = flanks;
+    ctx.fillRect(0, 0, 256, 256);
+  }
 }
 
 function createSignTexture(title, subtitle, accent) {
@@ -67,9 +165,10 @@ export class SceneManager {
     this.cb = callbacks;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#f7e6cf');
+    this.scene.background = new THREE.Color('#0b1126');
 
     this.camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.5, 90);
+    this.scene.add(this.camera); // hosts the screen-space vignette
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -79,30 +178,40 @@ export class SceneManager {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    // Neutral tone mapping keeps the diner colours bright and saturated
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
 
-    // Warm restaurant lighting rig
-    this.hemiLight = new THREE.HemisphereLight('#fffaf0', '#d8a57a', 1.1);
+    // Bright, even diner lighting
+    this.hemiLight = new THREE.HemisphereLight('#ffffff', '#b9c6e8', 1.55);
     this.scene.add(this.hemiLight);
 
-    this.dirLight = new THREE.DirectionalLight('#fff5e0', 1.35);
-    this.dirLight.position.set(10, 18, 12);
+    this.dirLight = new THREE.DirectionalLight('#fff8ec', 1.9);
+    this.dirLight.position.set(6, 16, 10);
     this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.set(2048, 2048);
+    this.dirLight.shadow.mapSize.set(768, 768);
     this.dirLight.shadow.camera.near = 2;
-    this.dirLight.shadow.camera.far = 48;
-    const d = 16;
-    this.dirLight.shadow.camera.left = -d;
-    this.dirLight.shadow.camera.right = d;
-    this.dirLight.shadow.camera.top = d;
-    this.dirLight.shadow.camera.bottom = -d;
-    this.dirLight.shadow.bias = -0.0005;
+    this.dirLight.shadow.camera.far = 40;
+    this.dirLight.shadow.bias = -0.0006;
+    this.dirLight.shadow.normalBias = 0.02;
     this.scene.add(this.dirLight);
+    this.scene.add(this.dirLight.target);
 
-    const fillLight = new THREE.DirectionalLight('#d8f0ff', 0.42);
-    fillLight.position.set(-12, 10, -8);
-    this.scene.add(fillLight);
+    this.fillLight = new THREE.DirectionalLight('#dbeaff', 0.55);
+    this.fillLight.position.set(-10, 9, 6);
+    this.scene.add(this.fillLight);
+
+    // A lamp over each serving pass puts a soft pool of light on the work surface.
+    this.passLights = [new THREE.PointLight(), new THREE.PointLight()];
+    for (const light of this.passLights) light.distance = 8;
+    this.shopLight = new THREE.PointLight();
+
+    this.vignette = this._createVignette();
+    this.camera.add(this.vignette);
+    // Level lights (all ordinary THREE lights): a wide warm lamp hanging over the kitchen and
+    // two lantern lights beside a storefront. The room outside the lamp's cone stays dim.
+    this.poolLight = new THREE.SpotLight('#ffffff', 0, 0, .5, 1, 2);
+    this.lanternLights = [new THREE.PointLight('#ffffff', 0, 12, 2), new THREE.PointLight('#ffffff', 0, 12, 2)];
 
     this.worldGroup = new THREE.Group();
     this.scene.add(this.worldGroup);
@@ -141,6 +250,9 @@ export class SceneManager {
     this.previewAngle = 0;
 
     this._bindEvents();
+
+    // Dev-only handle for headless perf/visual checks (stripped from production builds)
+    if (import.meta.env?.DEV && typeof window !== 'undefined') window.__csScene = this;
   }
 
   _bindEvents() {
@@ -156,6 +268,20 @@ export class SceneManager {
       let obj = hits[0].object;
       while (obj && !obj.userData?.stationId && !obj.userData?.customerId) {
         obj = obj.parent;
+      }
+      // From a low camera the next cabinet's pick box can cover the centre
+      // of a reserve plate. Keep the central portion of each measured support
+      // selectable; the rest of each appliance still uses its model ray hit.
+      if (this.measuredPickRoots && !obj?.userData.customerId) {
+        const {origin, direction} = this.raycaster.ray;
+        let best = .32 ** 2;
+        for (const root of this.measuredPickRoots) {
+          const [x,y,z] = root.userData.measuredSupport;
+          const t = (y-origin.y)/direction.y;
+          if (t <= 0) continue;
+          const d2 = (origin.x+t*direction.x-x)**2 + (origin.z+t*direction.z-z)**2;
+          if (d2 < best) { best = d2; obj = root; }
+        }
       }
       if (!obj) return null;
       if (obj.userData.customerId) {
@@ -178,7 +304,7 @@ export class SceneManager {
       if (hit) {
         this.canvas.style.cursor = 'pointer';
         this.hoverRing.visible = true;
-        this.hoverRing.position.set(hit.root.position.x, hit.type === 'customer' ? 0.05 : 0.94, hit.root.position.z);
+        this.hoverRing.position.set(hit.root.position.x, hit.type === 'customer' ? .05 : .94 + this.counterLift, hit.root.position.z);
         this.cb.onHoverTarget?.(hit);
       } else {
         this.canvas.style.cursor = 'default';
@@ -226,6 +352,7 @@ export class SceneManager {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this._sizeVignette();
     if (this.latestState) {
       this._positionCamera(this.latestState);
     }
@@ -235,34 +362,47 @@ export class SceneManager {
     this.shakeTimer = Math.max(this.shakeTimer, duration);
   }
 
-  setPreviewRestaurant(restaurantId, stationsList, previewChefs = [], levelId = null) {
+  setPreviewRestaurant(restaurantId, layout, previewChefs = [], levelId = null, localPlayerId = undefined, mapKey = layout.mapKey) {
+    // Older lobby callers pass the stage's perimeter but not the snapshot key.
+    // These four station ids never appear in campaign layouts. An explicit null
+    // always means the original campaign route; actual snapshots never infer.
+    if(mapKey===undefined && levelId==null){
+      const distinctive={patty_source:'sd_burger',omelette_board:'sd_sushi',gen_milkshake:'sd_happy',choc_heater:'sd_waffle'};
+      mapKey=distinctive[layout.stations.find(s=>Object.hasOwn(distinctive,s.type))?.type];
+    }
     this.isPreviewMode = true;
     this.hoverRing.visible = false;
+    if (localPlayerId !== undefined) this.localPlayerId = localPlayerId;
     const fakeState = {
       restaurantId,
-      levelId,
+      levelId, mapKey: mapKey ?? null,
       isVersus: false,
-      width: 11,
-      height: 7,
+      width: layout.width,
+      height: layout.height,
       phase: 'preview',
-      stations: stationsList,
+      stations: layout.stations,
       chefs: previewChefs,
       teams: { coop: { customers: [] } },
     };
-    this._rebuildWorld(restaurantId, false, stationsList, levelId);
+    const previewId = mapKey ? layout.stageId ?? layout.stations.map(s=>s.type).join(',') : '';
+    this._rebuildWorld(restaurantId, false, layout.stations, levelId, layout, mapKey, previewId);
     this.latestState = fakeState;
     this._syncChefs(previewChefs, 0.016);
     this._positionCamera(fakeState);
   }
 
-  _rebuildWorld(restaurantId, isVersus, stationsList, levelId = null) {
-    const layoutKey = `${restaurantId}_${levelId || 'default'}_${isVersus ? 'vs' : 'coop'}`;
-    if (this.currentLayoutKey === layoutKey && stationsList && this.stationObjs.size === stationsList.length) {
+  _rebuildWorld(restaurantId, isVersus, stationsList, levelId = null, dims = null, mapKey = null, stageId = '') {
+    const layoutKey = `${mapKey ? mapKey + ':' + stageId : restaurantId}_${levelId || 'default'}_${isVersus ? 'vs' : 'coop'}_${dims?.width}_${dims?.height}`;
+    const usePilotModels = pilotModelsReady();
+    if (this.currentLayoutKey === layoutKey && this.usingPilotModels === usePilotModels
+        && stationsList && this.stationObjs.size === stationsList.length) {
       return;
     }
     this.currentLayoutKey = layoutKey;
+    this.usingPilotModels = usePilotModels;
 
     // Clear previous world objects
+    this.disposeRoom?.();
     while (this.worldGroup.children.length > 0) {
       this.worldGroup.remove(this.worldGroup.children[0]);
     }
@@ -270,140 +410,393 @@ export class SceneManager {
     this.chefObjs.clear();
     this.customerObjs.clear();
     this.pickMeshes = [];
+    this.measuredPickRoots = null;
     this.particles.clear();
 
-    const theme = RESTAURANTS[restaurantId] || RESTAURANTS.burger_diner;
-    const level = levelId ? getLevelById(levelId) : null;
-    const width = isVersus ? 23 : 11;
-    const height = 7;
+    const room = SHOWDOWN_ROOMS[mapKey];
+    if (room) restaurantId = room.restaurant;
+    this.figureRestaurant = restaurantId;
+    const nightService = mapKey === 'sd_sushi' && stageId === 'vs_sushi';
+    const level = room ? getLevelById(nightService ? 121 : room.ref) : levelId ? getLevelById(levelId) : null;
+    const theme = { ...(RESTAURANTS[restaurantId] || RESTAURANTS.burger_diner),
+      setting: level?.setting, compactService: level?.layout.compactService,
+      openAisle: level?.layout.compactService || level?.layout.perimeterOnly };
+    if (room) Object.assign(theme, { compactService: true, openAisle: true, setting: nightService ? 'night_market' : undefined,
+      mapKey, ...(room.counter && {id: mapKey, counterBase: room.counter[0], counterTop: room.counter[1]}) });
+    const brightDiner = restaurantId === 'burger_diner';
+    const bamboo = restaurantId === 'sushi_bar';
+    const art = FESTIVAL_ART[theme.setting] ?? CAMPAIGN_ART[restaurantId];
+    const grade = levelLighting(restaurantId, level);
+    this.fillLight.position.set(-8,8,theme.compactService ? -6 : 6);
+    this.fillLight.intensity = (theme.compactService ? 1.18 : .55) * (grade.evening?.fill ?? grade.fill ?? 1);
+    this.fillLight.color.set(theme.setting==='night_market'?'#cbd8e8':theme.compactService?'#d8efff':'#dbeaff');
+    this.grade = brightDiner && theme.compactService && !theme.setting ? {...grade,dayWindows:true} : grade;
+    this._sizeVignette();
+    this.renderer.toneMappingExposure = grade.exposure;
+    this.hemiLight.intensity = (grade.evening?.ambient ?? (brightDiner ? 1.77 : bamboo ? 1.08 : 1.60)) * (grade.dim ?? 1);
+    this.hemiLight.groundColor.set(grade.evening?.ground ?? '#b9c6e8');
+    this.dirLight.intensity = (bamboo ? 2.18 : 1.95) * (grade.evening?.key ?? 1) * (grade.keyDim ?? 1);
+    this.dirLight.color.set(art?.light ?? (brightDiner ? '#fffbff' : '#fff8ec'));
+    this.dirLight.shadow.intensity = bamboo ? .62 : .55;
+    const width = dims?.width || (isVersus ? 23 : 11);
+    const height = dims?.height || 7;
+    const kitchenWidth = isVersus ? (width - 1) / 2 : width;
+    if (bamboo && theme.compactService) {
+      this.shopLight.color.set(theme.setting==='night_market'?'#6e91ff':'#ffdc96');
+      // In front of the storefront wall (z -2.35), over the buyers.
+      const night=theme.setting==='night_market';
+      this.shopLight.position.set(width/2,night?1.8:2.82,night?-3.40:-1.45);
+      this.shopLight.intensity=night?18:28;
+      this.shopLight.distance=night?4.4:10;
+      if(!this.shopLight.parent) this.scene.add(this.shopLight);
+    } else this.shopLight.removeFromParent();
+    for (const [i, light] of this.passLights.entries()) {
+      if (i === 1 && !isVersus) {
+        light.removeFromParent();
+        continue;
+      }
+      if (!light.parent) this.scene.add(light);
+      light.position.set(i * (kitchenWidth + 1) + kitchenWidth / 2,
+        theme.compactService ? 4.6 : 2.95, theme.compactService ? 1.3 : grade.evening ? -1.55 : -.35);
+      light.distance=8;
+      light.color.set(grade.evening?.spill ?? (bamboo ? '#ffcf82' : brightDiner ? '#ffe4e0' : art?.light));
+      light.intensity = (grade.evening?.power ?? (bamboo ? 30 : 8)) * (theme.compactService ? 1.65 : 1);
+      if(theme.setting==='night_market') {
+        light.position.set(i*(kitchenWidth+1)+kitchenWidth/2-2.6,2.95,-.66);
+        light.color.set(isVersus && i===1?'#ffd699':'#ffb472');
+        light.distance=6.1;
+        light.intensity*=.60;
+      }
+    }
+    const lamp = grade.lamp;
+    if (lamp) {
+      this.poolLight.color.set(lamp.color);
+      this.poolLight.intensity = lamp.power;
+      this.poolLight.angle = lamp.angle;
+      this.poolLight.penumbra = 1;
+      this.poolLight.position.set(width / 2, lamp.height, height / 2 + 1.2);
+      this.poolLight.target.position.set(width / 2, 0, height / 2 - .2);
+      if (!this.poolLight.parent) this.scene.add(this.poolLight, this.poolLight.target);
+    } else {
+      this.poolLight.removeFromParent();
+      this.poolLight.target.removeFromParent();
+    }
+    for (const [i, light] of this.lanternLights.entries()) {
+      if (bamboo && theme.compactService) {
+        const night = theme.setting === 'night_market';
+        light.color.set(night ? '#ff8f4d' : '#ffd29a');
+        light.intensity = night ? (i ? 13 : 26) : 20;
+        light.distance = night ? 5.8 : 12;
+        light.position.set(width / 2 + (i ? 5.6 : -5.6), 3.7, -.6);
+        if (!light.parent) this.scene.add(light);
+      } else light.removeFromParent();
+    }
+    this.compact = Boolean(theme.compactService);
+    this.sunset = theme.setting === 'sunset_grill';
+    this.sushiStall = bamboo && this.compact;
+    this.figureAxis ??= new THREE.Vector3();
+    this.renderer.domElement.toggleAttribute('data-long-counter', this.compact && !isVersus);
+    this.counterLift = SERVICE_COUNTER_LIFT;
 
-    // Warm restaurant backdrop
-    const bgHex = restaurantId === 'waffle_bistro' ? '#e7f5ee'
-      : restaurantId === 'sushi_bar' ? '#efe7d8'
-      : restaurantId === 'taco_cantina' ? '#fce8cc'
-      : restaurantId === 'pizzeria' ? '#f3e2cf'
-      : restaurantId === 'ramen_house' ? '#f4e3ce'
-      : restaurantId === 'donut_bakery' ? '#fce8f0'
-      : restaurantId === 'bbq_smokehouse' ? '#eedec9'
-      : restaurantId === 'dim_sum' ? '#f5e4d0'
-      : restaurantId === 'gelato_parlor' ? '#e1f5f8'
-      : '#fae9d4';
-    this.scene.background = new THREE.Color(bgHex);
-
-    // Checkered kitchen floor (with per-level subtle floor tint variation!)
-    const floorA = level?.floorTint?.floorA || theme.floorA;
-    const floorB = level?.floorTint?.floorB || theme.floorB;
-    const floorTex = createCheckerTexture(floorA, floorB);
-    floorTex.repeat.set(width / 2, height / 2);
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, height),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72, metalness: 0.04 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(width / 2, 0, height / 2);
-    floor.receiveShadow = true;
-    this.floorMesh = floor;
-    this.worldGroup.add(floor);
-
-    // Outer wooden dining room / customer boardwalk (front of serving counter: z = -2.4..0)
-    const diningFloor = new THREE.Mesh(
-      new THREE.BoxGeometry(width + 3, 0.16, 3.2),
-      new THREE.MeshStandardMaterial({ color: '#c99768', roughness: 0.78 })
-    );
-    diningFloor.position.set(width / 2, -0.09, -1.6);
-    diningFloor.receiveShadow = true;
-    this.worldGroup.add(diningFloor);
-
-    // Decorative back wall / skirt framing the kitchen nicely
-    const foundation = new THREE.Mesh(
-      new THREE.BoxGeometry(width + 0.6, 0.4, height + 0.6),
-      new THREE.MeshStandardMaterial({ color: '#47362e', roughness: 0.85 })
-    );
-    foundation.position.set(width / 2, -0.21, height / 2);
-    this.worldGroup.add(foundation);
-
-    // Cute hanging restaurant awning + marquee sign behind customers (z = -2.8)
+    // The diner room (floors, walls, door, jukebox, booths, stools) wraps the kitchen
     const signTitle = level ? `LV ${level.number} • ${level.name}` : theme.name;
     const signSub = level ? `${theme.name} • ${level.mapTag}` : theme.subtitle;
-    const signTex = createSignTexture(signTitle, signSub, theme.accent);
-    const signBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(isVersus ? 7.2 : 5.4, 1.35, 0.18),
-      [
-        new THREE.MeshStandardMaterial({ color: '#241c19' }),
-        new THREE.MeshStandardMaterial({ color: '#241c19' }),
-        new THREE.MeshStandardMaterial({ color: '#241c19' }),
-        new THREE.MeshStandardMaterial({ color: '#241c19' }),
-        new THREE.MeshBasicMaterial({ map: signTex }),
-        new THREE.MeshStandardMaterial({ color: '#241c19' }),
-      ]
-    );
-    if (isVersus) {
-      signBoard.position.set(width / 2, 1.85, -2.25);
-    } else {
-      signBoard.scale.set(0.76, 0.76, 1);
-      signBoard.position.set(width / 2, 0.28, -2.18);
-      signBoard.rotation.x = -0.95;
-    }
-    signBoard.castShadow = true;
-    this.worldGroup.add(signBoard);
+    const diner = room?.counter ? createShowdownRoom(mapKey, width, height) : createDinerEnvironment({
+      restaurantId,
+      theme,
+      width,
+      height,
+      isVersus,
+      signTexture: createSignTexture(signTitle, signSub, theme.accent),
+    });
+    this.disposeRoom = diner.dispose;
+    this.worldGroup.add(diner.group);
+    // Table lamps and floor lanterns in the dining areas carry real warm light (plain point
+    // lights: the round moods only tint the sky, key and fill, so these pools stay warm all day).
+    this.lampLights ??= [new THREE.PointLight('#ffffff', 0, 6, 2), new THREE.PointLight('#ffffff', 0, 6, 2)];
+    this.lampLights.forEach((light, i) => {
+      const lamp = diner.lamps?.[i];
+      if (!lamp) { light.removeFromParent(); return; }
+      light.color.set(lamp.color);
+      light.intensity = lamp.power;
+      light.distance = lamp.distance ?? 6;
+      light.position.set(lamp.x, lamp.y, lamp.z);
+      if (!light.parent) this.scene.add(light);
+    });
+    this.floorMesh = diner.kitchenFloor;
+    this.dinerDoor = diner.doorPosition;
+    this.scene.background = new THREE.Color(diner.palette.bg);
+    this.scene.fog = new THREE.FogExp2(art?.fog ?? (brightDiner ? '#acc9da' : '#92999c'), theme.setting==='sunset_grill'?.017:theme.compactService?.007:.013);
 
-    // Support pillars & potted herbs framing the restaurant entrance!
-    const potPositions = isVersus
-      ? [[-0.6, -1.6], [11.5, -1.8], [width + 0.6, -1.6]]
-      : [[-0.7, -1.4], [width + 0.7, -1.4]];
-    for (const [px, pz] of potPositions) {
-      const pot = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.24, 0.46, 10),
-        new THREE.MeshStandardMaterial({ color: '#c45e3e', roughness: 0.7 })
-      );
-      pot.position.set(px, 0.23, pz);
-      pot.castShadow = true;
-      const bush = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.42, 0),
-        new THREE.MeshStandardMaterial({ color: '#4caf50', roughness: 0.75 })
-      );
-      bush.position.set(px, 0.72, pz);
-      bush.castShadow = true;
-      this.worldGroup.add(pot, bush);
-    }
+    // Shadows only need to cover the kitchen + customer line
+    const cx = width / 2;
+    const cz = height / 2 - 0.6;
+    const half = Math.max(width, height) / 2 + 2.5;
+    this.dirLight.position.set(cx + 5, 18, cz + 6);
+    this.dirLight.target.position.set(cx, 0, cz);
+    const sc = this.dirLight.shadow.camera;
+    sc.left = -half;
+    sc.right = half;
+    sc.top = half;
+    sc.bottom = -half;
+    sc.updateProjectionMatrix();
 
     // Build all kitchen stations
     if (stationsList) {
+      if (this.counterRuns) this.counterRuns.traverse(part => {
+        if (part.isMesh) { part.geometry.dispose(); part.material.dispose(); }
+      });
+      this.counterRuns = createCounterRuns(stationsList, theme, this.counterLift);
+      this.worldGroup.add(this.counterRuns);
+      if (theme.compactService) {
+        // The counter block stands in its own soft shadow, and the cooks' floor is shaded
+        // where it meets the cabinets: the kitchen sits on the room instead of floating on it.
+        const sunsetRoom = theme.setting === 'sunset_grill';
+        const wing = sunsetRoom ? .65 : .48, apron = sunsetRoom ? 1.38 : .65, pass = bamboo ? .29 : 0;
+        const ink = bamboo ? '#140a1f' : sunsetRoom ? '#2a0d12' : '#2a2452';
+        for (let k = 0; k < (isVersus ? 2 : 1); k++) {
+          const left = k * (kitchenWidth + 1);
+          // Sushi counters: measured wings, slim against the divider of a two-kitchen match.
+          const wl = !bamboo ? wing : isVersus && k === 1 ? .17 : theme.setting === 'night_market' ? .6 : .78, wr = !bamboo ? wing : isVersus && k === 0 ? .17 : .78;
+          const bambooDay = bamboo && !theme.setting;
+          const skirt = skirtShadow(kitchenWidth + wl + wr, height + apron + pass, bambooDay ? 1.85 : 1, bambooDay ? .8 : bamboo ? .62 : .5, ink);
+          skirt.position.set(left + kitchenWidth / 2 + (wr - wl) / 2, .016, (height + apron - pass) / 2);
+          const well = wellShadow(kitchenWidth - 2, height - 2, bamboo ? .44 : .34, ink, .19);
+          well.position.set(left + kitchenWidth / 2, .062, height / 2);
+          this.worldGroup.add(skirt, well);
+        }
+      }
       for (const st of stationsList) {
         const obj = createStationObject(st, theme);
+        if (st.type !== 'divider' && st.type !== 'pillar') obj.root.position.y =
+          (mapKey === 'sd_sushi' || mapKey === 'sd_burger') && st.supportXYZ ? st.supportXYZ[1] - .892 : this.counterLift;
         this.worldGroup.add(obj.root);
         this.stationObjs.set(st.id, obj);
         if (st.type !== 'divider' && st.type !== 'pillar') {
           this.pickMeshes.push(obj.root);
         }
       }
+      if (mapKey === 'sd_burger' || mapKey === 'sd_sushi') {
+        // Overlapping flush pick volumes (notably W4 at the right corner):
+        // prefer the actual station to the blank slab at the same depth.
+        this.pickMeshes.sort((a,b)=>Number(Boolean(b.userData.measuredSupport))-Number(Boolean(a.userData.measuredSupport)));
+        this.measuredPickRoots = this.pickMeshes.filter(root=>root.userData.measuredSupport);
+      }
     }
   }
 
+  _createVignette() {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        map: createVignetteTexture(levelLighting('burger_diner')), transparent: true,
+        depthTest: false, depthWrite: false, toneMapped: false,
+      })
+    );
+    mesh.position.z = -1;
+    mesh.renderOrder = 999;
+    mesh.frustumCulled = false;
+    this._sizeVignette(mesh);
+    return mesh;
+  }
+
+  _sizeVignette(mesh = this.vignette) {
+    if (!mesh) return;
+    if (this.grade) {
+      const portraitRails = Boolean(this.grade.evening?.clearRails && this.camera.aspect<.8);
+      mesh.material.map = createVignetteTexture({...this.grade,portraitRails});
+    }
+    const hgt = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
+    mesh.scale.set(hgt * this.camera.aspect * 1.02, hgt * 1.02, 1);
+
+  }
+
+  /**
+   * Fits a high-angle perspective camera so the whole playable kitchen (plus the customer line
+   * and their order bubbles) fills the screen-safe window for the current aspect ratio.
+   */
   _positionCamera(state) {
-    const w = state.width || 11;
+    const w = state.width || (state.isVersus ? 23 : 11);
     const h = state.height || 7;
     const aspect = this.camera.aspect;
 
-    let focusX = w / 2;
-    let span = state.isVersus ? 24.4 : 13.6;
+    // On a phone the outside cabinet corners may reach the frame. Every
+    // station center still has the rest of its half tile as a touch margin.
+    const edgeInset = this.compact && !state.isVersus && aspect < .8 ? (this.sunset ? -.29 : .015) : -.15;
+    let xMin = edgeInset;
+    let xMax = w - edgeInset;
+    // Versus on narrow screens: fit the local player's own kitchen
+    this.focusTeam = null;
+    this.cameraTeam = state.isVersus ? state.chefs?.find(c => c.id===this.localPlayerId)?.team ?? null : null;
+    if (state.isVersus && (aspect < 1.35 || (this.compact && window.innerWidth < 760))) {
+      this.focusTeam = this.cameraTeam;
+      if (this.focusTeam === 'red') xMax = (w-1)/2 - edgeInset;
+      if (this.focusTeam === 'blue') xMin = (w+1)/2 + edgeInset;
+    }
+    this.renderer.domElement.toggleAttribute('data-team-camera',Boolean(this.focusTeam));
 
-    // In Versus mode on narrow screens, gently bias toward player's team side while keeping both kitchens visible
-    if (state.isVersus && this.localPlayerId && state.chefs) {
-      const me = state.chefs.find((c) => c.id === this.localPlayerId);
-      if (me && aspect < 1.35) {
-        focusX = me.team === 'red' ? 7.5 : 15.5;
-        span = 17.5;
+    // Calibrate against the inside lip, not the screen-cropped front fascia.
+    // Each row is the visible far/near width and the two screen ordinates
+    // in units of image height. Solve the planar trapezoid for a real lens;
+    // nothing in the world, including interactive footprints, is stretched.
+    const portraitSun = (this.sunset || state.mapKey === 'sd_burger') && !state.isVersus && aspect<.70;
+    if(this.compact && (portraitSun || aspect>=1.42)) {
+      // Round 4: read off 5x-8x enlargements of each reference at the edge where the flat
+      // worktop meets its inner lip (the tile boundary x=1..w-1, z=1..h-1 at worktop height),
+      // in pixels of the true game frame. Three references are not full frames: the diner shot
+      // is a 994x559 frame missing 86 px on the left, the night market frame is 603x339 inside
+      // black borders, and the phone frame is 373 px wide.
+      // The diner's pale lip stands about 3 px proud of the tile boundary on every side, so its
+      // rows are the reference readings (227,270,396,725 and 257,322,240,497) less that overhang.
+      // Round 6: checked against colour masks of the aisle and the counter ring in each
+      // reference (ringmask.py). Diner, night market and phone already coincided to about
+      // 3 px with the round 4 readings, so those are restored. Bamboo's front lip was 7-9 px
+      // low and its far lip 3 px high: the aisle is 182 px wide at y=206 and 218 px at y=351.
+      // The night market sits 5 px higher than measured so the front row of stations stays
+      // inside the frame on a desktop.
+      // Fixed-y least squares in native reference space: fit x=cx+dx*(a+b*y)
+      // to four lip corners and three pairs of points along the outer rails.
+      // The fitted widths are not measurements of a different sized gameplay well.
+      const landmark=portraitSun ? [220,266,399,722,839] :
+        this.sushiStall ? (this.grade.evening ? [165.84,209.13,147,304,339] : [183.86,232.54,182,353,395]) :
+        [251,320.84,242,495,559];
+      const H=window.innerHeight, scale=portraitSun?Math.min(H/839,window.innerWidth/365):H/landmark[4];
+      // Reserve only the clearance needed by the bottom versus controls.
+      // Apply a uniform image-space reduction about the far lip so the
+      // near/far ratio and the apparent depth/width stay unchanged.
+      // (The co-op landmarks grew about 9% in round 4; versus keeps its earlier on-screen size.)
+      const clearance=state.isVersus?(this.focusTeam?.84:.88):1;
+      const far=landmark[0]*scale*clearance, near=landmark[1]*scale*clearance;
+      const yFar=(landmark[2]-(state.isVersus?(this.focusTeam?11:6):0))*scale;
+      const yNear=yFar+(landmark[3]-landmark[2])*scale*clearance;
+      const shift=(H-landmark[4]*scale)*.5;
+      const wy=this.counterLift+.892, wellWidth=(state.isVersus?(w-1)/2:w)-2, depth=h-2;
+      const sin=THREE.MathUtils.clamp(wellWidth/depth*((H/2-yFar-shift)/far-(H/2-yNear-shift)/near),.14,.98);
+      const cos=Math.sqrt(1-sin*sin), range=depth*cos*far/(near-far);
+      const focal=range*near/wellWidth, up=range*(H/2-yNear-shift)/focal;
+      const cx=this.focusTeam?(xMin+xMax)/2:w/2;
+      this.camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(H/(2*focal)));
+      this.camera.updateProjectionMatrix(); this._sizeVignette();
+      this.baseCamPos=new THREE.Vector3(cx,wy+range*sin-up*cos,h-1+range*cos+up*sin);
+      this.baseCamTarget=this.baseCamPos.clone().sub(new THREE.Vector3(0,sin,cos).multiplyScalar(range));
+      this.camera.position.copy(this.baseCamPos); this.camera.lookAt(this.baseCamTarget);
+      this.camera.updateMatrixWorld();
+      return;
+    }
+    this.camera.fov=35; this.camera.updateProjectionMatrix(); this._sizeVignette();
+    const pts = [];
+    for (const x of [xMin, xMax]) {
+      // Frame the front controls on the worktop. The cabinet skirt can bleed
+      // to the bottom of a short landscape view without hiding an input.
+      const front = this.compact && (!state.isVersus || this.focusTeam) && aspect >= 1.35;
+      pts.push(new THREE.Vector3(x, front ? .84 : 0, front ? h-.12 : h+.1),
+        new THREE.Vector3(x, .95, h+.1));
+      pts.push(new THREE.Vector3(x, 0, -1.1));
+    }
+    // Customer order-bubble anchors (HTML bubble is drawn ~75px above this point)
+    const bubblePts = [];
+    const ticketHeight = customerTicketHeight(true, this.compact);
+    for (const x of [xMin + 2.5, xMax - 2.5, (xMin + xMax) / 2]) bubblePts.push(new THREE.Vector3(x, ticketHeight, -0.65));
+
+    // Screen-safe window in NDC, reserving pixels for the HUD bars (top: cash/timer, bottom: hands)
+    const H = Math.max(1, window.innerHeight);
+    const cornerScore = this.compact && (!state.isVersus || this.focusTeam) && aspect >= 1.4;
+    const hudTop = cornerScore ? 10 : THREE.MathUtils.clamp(0.095 * H, 44, 80);
+    // The controls sit at the sides on wide displays. The front apron can
+    // approach the frame while the stations on top remain above the controls.
+    const hudBottom = this.compact && state.isVersus ? THREE.MathUtils.clamp(.16*H,57,84)
+      : this.compact && aspect > 1.4
+      ? THREE.MathUtils.clamp(.035 * H, 12, 28)
+      : THREE.MathUtils.clamp(.09 * H, 36, 80);
+    const fitTop = 1 - (2 * hudTop) / H;
+    const fitBubble = 1 - (2 * (hudTop + (cornerScore ? 61 : 76))) / H;
+    const fitBottom = -1 + (2 * hudBottom) / H;
+
+    const cam = this.camera;
+    const portrait = THREE.MathUtils.clamp((.95 - aspect) / .45, 0, 1);
+    const landscapePitch = this.sushiStall ? (state.isVersus ? 53 : 48) : 47;
+    const elevation = this.compact ? THREE.MathUtils.degToRad(THREE.MathUtils.lerp(landscapePitch,72,portrait))
+      : CAM_ELEVATION + THREE.MathUtils.degToRad(12) * portrait;
+    const dir = new THREE.Vector3(0, Math.sin(elevation), Math.cos(elevation));
+    const target = new THREE.Vector3((xMin + xMax) / 2, 0.3, (h - 1.1) / 2);
+    const v = new THREE.Vector3();
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+
+    const apply = (d) => {
+      cam.position.copy(target).addScaledVector(dir, d);
+      cam.lookAt(target);
+      cam.updateMatrixWorld();
+    };
+    const measure = () => {
+      let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
+      for (const p of pts) {
+        v.copy(p).project(cam);
+        minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x);
+        minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y);
       }
+      // Bubble anchors are folded into the top edge, shifted by the bubble/HUD allowance
+      for (const p of bubblePts) {
+        v.copy(p).project(cam);
+        maxY = Math.max(maxY, v.y + (fitTop - fitBubble));
+      }
+      return { minX, maxX, minY, maxY };
+    };
+    const fits = (d) => {
+      apply(d);
+      const b = measure();
+      return b.minX >= -FIT_X && b.maxX <= FIT_X && b.minY >= fitBottom && b.maxY <= fitTop;
+    };
+
+    let d = 12;
+    for (let iter = 0; iter < 4; iter++) {
+      let lo = 4;
+      let hi = 80;
+      for (let i = 0; i < 26; i++) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) hi = mid; else lo = mid;
+      }
+      d = hi;
+      apply(d);
+      const b = measure();
+      // Re-centre the projected kitchen inside the safe window
+      const cxN = (b.minX + b.maxX) / 2;
+      const cyN = (b.minY + b.maxY) / 2 - (fitTop + fitBottom) / 2;
+      target.x += cxN * d * tanHalf * aspect;
+      target.z -= (cyN * d * tanHalf) / Math.sin(elevation);
+    }
+    // Final fit after re-centring, with a hair of breathing room
+    let lo = 4;
+    let hi = 80;
+    for (let i = 0; i < 26; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) hi = mid; else lo = mid;
+    }
+    d = hi * 1.01;
+
+    // In portrait, place the work surface below the customer tickets and leave room for the hand controls.
+    apply(d);
+    const fb = measure();
+    const slack = (fitTop - fb.maxY) + (fb.minY - fitBottom);
+    if (slack > 0.05) {
+      const portraitBias = this.sunset && !state.isVersus ? .16 : this.compact ? .36 : .22;
+      const dy = (fitTop - (.3 + portraitBias * portrait) * slack) - fb.maxY;
+      target.z += (dy * d * tanHalf) / Math.sin(elevation);
     }
 
-    const fovRad = (this.camera.fov * Math.PI) / 180;
-    const horizDist = (span / 2) / (Math.tan(fovRad / 2) * Math.max(0.7, aspect));
-    const dist = Math.max(state.isVersus ? 18.2 : 12.6, horizDist * 1.04);
-
-    this.baseCamPos = new THREE.Vector3(focusX, dist * 0.88, h / 2 + dist * 0.70);
-    this.baseCamTarget = new THREE.Vector3(focusX, 0.25, h / 2 - 0.15);
-
+    // Shift parallel to the image plane: move the pass below the arrivals
+    // without changing perspective or stretching the station hit areas.
+    if (this.compact) {
+      const shift = this.sunset && !state.isVersus ? .14 * portrait :
+        state.isVersus ? (this.focusTeam ? .045 : .035) : .075 * (1 - portrait);
+      target.y += shift * d * tanHalf * Math.cos(elevation);
+      target.z -= shift * d * tanHalf * Math.sin(elevation);
+      // A small-screen versus view cuts through the far kitchen's aisle,
+      // rather than clipping through the rival chef or their first worktop.
+      if(this.focusTeam && this.sushiStall && aspect>1.35)
+        target.x+=(this.focusTeam==='red'?1:-1)*.75;
+    }
+    this.baseCamTarget = target.clone();
+    this.baseCamPos = target.clone().addScaledVector(dir, d);
     this.camera.position.copy(this.baseCamPos);
     this.camera.lookAt(this.baseCamTarget);
   }
@@ -413,11 +806,13 @@ export class SceneManager {
     this.localPlayerId = localPlayerId;
     this.latestState = state;
 
-    const nextKey = `${state.restaurantId}_${state.levelId || 'default'}_${state.isVersus ? 'vs' : 'coop'}`;
-    const needsCamera = this.currentLayoutKey !== nextKey;
-    this._rebuildWorld(state.restaurantId, state.isVersus, state.stations, state.levelId);
+    const nextKey = `${state.mapKey ? state.mapKey + ':' + (state.stageId ?? '') : state.restaurantId}_${state.levelId || 'default'}_${state.isVersus ? 'vs' : 'coop'}_${state.width}_${state.height}`;
+    const team = state.isVersus ? state.chefs?.find(c => c.id===localPlayerId)?.team ?? null : null;
+    const needsCamera = this.currentLayoutKey !== nextKey || this.cameraTeam !== team;
+    this._rebuildWorld(state.restaurantId, state.isVersus, state.stations, state.levelId, state, state.mapKey, state.stageId ?? '');
     if (needsCamera) {
       this._positionCamera(state);
+      this._customersPrimed = false;
     }
 
     // Sync stations items, glow, and fires
@@ -432,7 +827,7 @@ export class SceneManager {
           obj.itemAnchor.remove(obj.itemAnchor.children[0]);
         }
         if (st.item) {
-          const mesh = createFoodMesh(st.item);
+          const mesh = createFoodMesh(st.item, SHOWDOWN_ROOMS[state.mapKey]?.counter ? state.mapKey : this.figureRestaurant, st.type);
           mesh.scale.setScalar(1.08);
           obj.itemAnchor.add(mesh);
         }
@@ -477,13 +872,26 @@ export class SceneManager {
     for (const cust of allCustomers) {
       let cObj = this.customerObjs.get(cust.id);
       if (!cObj) {
-        cObj = createCustomerModel(cust);
+        // Buyers lean in over the pass at both measured Showdown counters.
+        cObj = createCustomerModel(cust, this.figureRestaurant, this.compact,
+          state.mapKey==='sd_burger' ? BURGER_LEAN : state.mapKey==='sd_sushi' && state.stageId==='vs_sushi' ? true
+            : state.mapKey==='sd_sushi' && cust.slotIndex===3 ? SUSHI_DAY_Q4 : false);
+        // Newly arriving customers walk in through the diner door (skip on first sync / reconnect)
+        if (this._customersPrimed && this.dinerDoor) {
+          const start = this.dinerDoor;
+          cObj.root.position.set(start.x + (Math.random() - 0.5) * 0.4, 0, start.z);
+          const dist = Math.hypot(cust.x - start.x, cust.y - start.z);
+          cObj.walkSpeed = Math.max(2.6, dist / 2.2);
+          cObj.walking = true;
+        }
         this.worldGroup.add(cObj.root);
         this.pickMeshes.push(cObj.root);
         this.customerObjs.set(cust.id, cObj);
       }
+      cObj.target.set(cust.x, 0, cust.y);
       cObj.data = cust;
     }
+    this._customersPrimed = true;
 
     // Sync local player's Action Queue floor line!
     this._syncQueueVisual(state);
@@ -499,15 +907,22 @@ export class SceneManager {
     }
 
     for (const c of chefs) {
+      const isSelf = Boolean(c.id) && (c.id === this.localPlayerId || (this.isPreviewMode && c.id === 'preview_me'));
       let obj = this.chefObjs.get(c.id);
-      if (!obj || obj.species !== c.species || obj.hat !== c.hat || obj.apronColor !== c.apronColor) {
+      if (!obj || obj.species !== c.species || obj.hat !== c.hat || obj.apronColor !== c.apronColor || obj.isAI !== Boolean(c.isAI)) {
         if (obj) this.worldGroup.remove(obj.root);
-        obj = createChefModel(c);
+        obj = createChefModel(c, { isSelf, restaurantId: this.figureRestaurant, compact: this.compact });
+        if(SHOWDOWN_ROOMS[this.latestState?.mapKey]?.counter)obj.restaurantId=this.latestState.mapKey;
         obj.root.position.set(c.x, 0, c.y);
         obj.root.rotation.y = c.facing || 0;
         this.worldGroup.add(obj.root);
         this.chefObjs.set(c.id, obj);
       }
+
+      // Live identity updates: PFP arriving/changing after spawn, local-player ring, name tag
+      setChefAvatar(obj, c.avatarUrl || null);
+      setChefSelf(obj, isSelf);
+      setChefNameTag(obj, c.name, isSelf);
 
       // Smooth interpolation toward authoritative position
       const lerp = Math.min(1, dt * 18);
@@ -519,31 +934,54 @@ export class SceneManager {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       obj.root.rotation.y += diff * Math.min(1, dt * 16);
+      // In the steep phone view, tilt the illustrated figure plane about
+      // its planted feet. Turn and gait still animate inside that plane;
+      // the ground ring, movement vector and gameplay coordinates stay flat.
+      const angle=this.sunset?THREE.MathUtils.clamp((.82-this.camera.aspect)*.85,0,.30):0;
+      this.figureAxis.set(Math.cos(obj.root.rotation.y),0,Math.sin(obj.root.rotation.y));
+      obj.figurePlane.quaternion.setFromAxisAngle(this.figureAxis,-angle);
+      obj.figurePlane.scale.setScalar(1+angle*.37);
 
       // Sync held items in Left & Right hands
       syncChefHeldMeshes(obj, c.hands || [null, null]);
 
-      // Procedural walk bounce, dash lean, and chopping arm animation!
+      // Procedural brisk strides, arm swing, dash lean, and chopping arm animation!
       const speed = Math.hypot(c.vx || 0, c.vy || 0);
       const isWorking = Boolean(c.workingStationId);
-      if (speed > 0.25) {
+      const moving = speed > 0.25;
+      // A chef settles on the weight-bearing leg and turns one shoulder
+      // forward. Keep locomotion and both held-hand chains in their old frame.
+      const rest=!moving&&!isWorking&&!c.hands?.some(Boolean);
+      const bias=obj.hat==='headband'?1:-1;
+      obj.bodyGroup.position.x=rest?bias*.105:0;
+      obj.bodyGroup.rotation.z=rest?bias*.093:0;
+      obj.bodyGroup.rotation.y=rest?bias*.36:0;
+      // Counterlean over a straight support leg; the other knee opens
+      // out and forward instead of crossing behind the planted shoe.
+      obj.legL.rotation.z=rest?(bias<0?.072:-.31):0;
+      obj.legR.rotation.z=rest?(bias>0?-.072:.31):0;
+      let swing = 0;
+      if (moving) {
         obj.animPhase += dt * (c.dashTimer > 0 ? 20 : 13);
-        const swing = Math.sin(obj.animPhase);
-        obj.bodyGroup.position.y = Math.abs(swing) * 0.085;
-        obj.footL.position.z = swing * 0.12;
-        obj.footR.position.z = -swing * 0.12;
+        swing = Math.sin(obj.animPhase);
+        obj.bodyGroup.position.y = Math.abs(Math.cos(obj.animPhase)) * 0.055;
+        obj.legL.rotation.x = -swing * 0.62;
+        obj.legR.rotation.x = swing * 0.62;
         obj.bodyGroup.rotation.x = c.dashTimer > 0 ? 0.18 : 0.07;
+        obj.head.rotation.z = Math.sin(obj.animPhase) * 0.05;
       } else {
         obj.animPhase += dt * 3.5;
-        obj.bodyGroup.position.y = Math.sin(obj.animPhase) * 0.02;
-        obj.footL.position.z *= 0.8;
-        obj.footR.position.z *= 0.8;
+        obj.bodyGroup.position.y = Math.sin(obj.animPhase) * 0.015;
+        obj.legL.rotation.x += ((rest && bias>0 ? -.47 : .015)-obj.legL.rotation.x)*.42;
+        obj.legR.rotation.x += ((rest && bias<0 ? -.47 : .015)-obj.legR.rotation.x)*.42;
         obj.bodyGroup.rotation.x *= 0.8;
+        obj.head.rotation.z = Math.sin(obj.animPhase * 0.5) * 0.03;
       }
 
-      // Arm posing: raised when holding items, rapid chop when chopping!
+      // Arm posing: raised forward when carrying items, rapid chop when chopping!
       const holdingL = Boolean(c.hands?.[0]);
       const holdingR = Boolean(c.hands?.[1]);
+      const idleSwing = Math.sin(obj.animPhase) * 0.05;
       if (isWorking && c.workType === 'chop') {
         const chop = Math.sin(performance.now() * 0.032);
         obj.armR.rotation.x = -1.1 + chop * 0.55;
@@ -552,9 +990,81 @@ export class SceneManager {
         obj.armL.rotation.x = -1.2;
         obj.armR.rotation.x = -1.2;
       } else {
-        obj.armL.rotation.x = holdingL ? -1.15 : Math.sin(obj.animPhase) * (speed > 0.25 ? 0.45 : 0.05);
-        obj.armR.rotation.x = holdingR ? -1.15 : -Math.sin(obj.animPhase) * (speed > 0.25 ? 0.45 : 0.05);
+        obj.armL.rotation.x = holdingL ? -1.15 : (moving ? swing * 0.55 : (bias<0?-.39:.12) + idleSwing);
+        obj.armR.rotation.x = holdingR ? -1.15 : (moving ? -swing * 0.55 : (bias<0?.12:-.29) - idleSwing);
       }
+      // Idle arms hang a little way off the jacket so the dark forearms read clear of the torso.
+      obj.armL.rotation.z = holdingL ? 0.12 : rest?-.135:-.20;
+      obj.armR.rotation.z = holdingR ? -0.12 : rest?.12:.17;
+      if (obj.animatedHands) {
+        for (let i = 0; i < 2; i++) {
+          const arm = i === 0 ? obj.armL : obj.armR;
+          const held = i === 0 ? holdingL : holdingR;
+          const step = (i === 0 ? swing : -swing);
+          const elbow = obj.elbows[i];
+          elbow.rotation.y=rest?(i?-.39:.29):0;
+          if (held || isWorking) arm.rotation.x *= .62;
+          elbow.rotation.x = held || isWorking ? -.73 : (rest ? ((i===0)===(bias<0)?-.60:-.13) : -.26) - Math.max(0, step) * .32;
+          elbow.rotation.z = held || isWorking ? 0 : (i === 0 ? .11 : -.11);
+          const kneeBend = .07 + (rest && (i ? bias<0 : bias>0) ? .49 : 0) + Math.max(0, -step) * .70;
+          obj.knees[i].rotation.x = kneeBend;
+          const trouser = obj.trousers[i];
+          const flex = kneeBend / .4;
+          trouser.morphTargetInfluences[trouser.morphTargetDictionary.HalfBend] = 1 - Math.abs(1 - flex);
+          trouser.morphTargetInfluences[trouser.morphTargetDictionary.FullBend] = Math.max(0, flex - 1);
+          if (held) {
+            // The glove follows the fitted sleeve. Cancel its full linear
+            // transform at the grip so round dishes keep their proportions.
+            const grip = obj.handAnchors[i];
+            elbow.updateWorldMatrix(true, false);
+            grip.matrixAutoUpdate = false;
+            grip.matrix.copy(elbow.matrixWorld).invert().multiply(obj.root.matrixWorld)
+              .scale(obj.bodyGroup.scale).setPosition(grip.position);
+            grip.matrixWorldNeedsUpdate = true;
+          }
+        }
+      }
+
+      // Update the gaze and keep the name and optional portrait legible beside the chef.
+      updateChefHeadBillboard(obj, this.camera);
+
+      // Gentle pulse on the local player's neon selection ring
+      if (obj.isSelf) {
+        const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.05;
+        obj.ring.scale.set(pulse, pulse, 1);
+      }
+    }
+  }
+
+  _placeChefNames() {
+    // Test both sides in screen space. A chef farther up the aisle can
+    // overlap a foreground player's hat even when their floor cells differ.
+    const actors = [];
+    for (const obj of this.chefObjs.values()) {
+      if (!obj.nameTag?.visible) continue;
+      const {x,z}=obj.root.position, scale=obj.bodyGroup.scale.y;
+      const chest=this.project(x,.95*scale,z), head=this.project(x,1.78*scale,z);
+      const foot=this.project(x,0,z), right=this.project(x+1,.95*scale,z);
+      if (!chest || !head || !foot || !right) continue;
+      const pixel=right.x-chest.x, radius=.30*scale*pixel;
+      actors.push({obj,chest,pixel,scale,box:[chest.x-radius,head.y,chest.x+radius,foot.y]});
+    }
+    const labels=[];
+    for (const actor of actors) {
+      const {obj,chest,pixel,scale}=actor, w=obj.nameTag.scale.x*pixel, h=obj.nameTag.scale.y*pixel;
+      const candidates=[1,-1].map(side=>{
+        const x=chest.x+side*.32*scale*pixel-(side<0?w:0);
+        const box=[x,chest.y-h/2,x+w,chest.y+h/2];
+        let score=(Math.max(0,-x)+Math.max(0,x+w-window.innerWidth))*h;
+        for(const other of actors.filter(a=>a!==actor).map(a=>a.box).concat(labels)) {
+          score+=Math.max(0,Math.min(box[2],other[2])-Math.max(box[0],other[0])) *
+            Math.max(0,Math.min(box[3],other[3])-Math.max(box[1],other[1]));
+        }
+        return {box,side,score};
+      });
+      const best=candidates[0].score<=candidates[1].score?candidates[0]:candidates[1];
+      updateChefNameTagPosition(obj,best.side);
+      labels.push(best.box);
     }
   }
 
@@ -569,13 +1079,15 @@ export class SceneManager {
     if (!me || !me.queue || me.queue.length === 0) return;
 
     const pts = [new THREE.Vector3(me.x, 0.08, me.y)];
+    const supportFor = q => !q.walkOnly && this.stationObjs.get(`st_${q.x}_${q.y}`)?.root.userData.measuredSupport;
     for (const q of me.queue) {
       if (q.path && q.path.length > 0) {
         for (const wp of q.path) {
           pts.push(new THREE.Vector3(wp.x + 0.5, 0.08, wp.y + 0.5));
         }
       }
-      pts.push(new THREE.Vector3(q.x + 0.5, 0.14, q.y + 0.5));
+      const p=supportFor(q);
+      pts.push(new THREE.Vector3(p?p[0]:q.x+.5, .14, p?p[2]:q.y+.5));
     }
 
     if (pts.length >= 2) {
@@ -599,7 +1111,8 @@ export class SceneManager {
         })
       );
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(q.x + 0.5, q.walkOnly ? 0.06 : 0.95, q.y + 0.5);
+      const p=supportFor(q);
+      ring.position.set(p?p[0]:q.x+.5, p?p[1]+.058:q.walkOnly?.06:.95+this.counterLift, p?p[2]:q.y+.5);
       this.queueLineGroup.add(ring);
     }
   }
@@ -640,6 +1153,14 @@ export class SceneManager {
     }
   }
 
+  projectCustomerTicket(cust) {
+    const guest = this.customerObjs.get(cust.id);
+    const a=this.sunset?THREE.MathUtils.clamp((.82-this.camera.aspect)*.64,0,.24):0;
+    const h=customerTicketHeight(cust.vip,this.compact);
+    return this.project(guest?.root.position.x ?? cust.x,h*Math.cos(a),
+      (guest?.root.position.z ?? cust.y)-h*Math.sin(a));
+  }
+
   project(worldX, worldY, worldZ) {
     const v = new THREE.Vector3(worldX, worldY, worldZ);
     v.project(this.camera);
@@ -667,12 +1188,26 @@ export class SceneManager {
 
       if (obj.knife) {
         if (st.state === 'chopping') {
-          obj.knife.position.y = 0.99 + Math.abs(Math.sin(now * 28)) * 0.16;
+          obj.knife.position.y = obj.knifeRestY + 0.03 + Math.abs(Math.sin(now * 28)) * 0.16;
           obj.knife.rotation.x = Math.sin(now * 28) * 0.25;
         } else {
-          obj.knife.position.y = 0.96;
+          obj.knife.position.y = obj.knifeRestY;
           obj.knife.rotation.x = 0;
         }
+      }
+      if (obj.basket) {
+        const offset = st.state === 'done' || st.state === 'burnt' ? 0.105 : st.state === 'cooking' ? -0.057 : 0;
+        const height = obj.basketRestY + offset;
+        obj.basket.position.y = THREE.MathUtils.damp(obj.basket.position.y, height, 14, dt);
+      }
+        if (obj.lid) {
+          if(obj.riceDisplay){
+            obj.lid.visible=st.state==='cooking';
+            obj.riceDisplay.visible=!st.item && !obj.lid.visible;
+          }
+        const angle = st.state === 'cooking' ? 0 : -0.96;
+        obj.lid.rotation.x = THREE.MathUtils.damp(obj.lid.rotation.x, angle, 14, dt);
+        obj.itemAnchor.visible = obj.lid.rotation.x < -0.4;
       }
 
       if (obj.fireGroup && st.onFire) {
@@ -682,10 +1217,11 @@ export class SceneManager {
       }
 
       if (emitSmoke) {
+        const p=obj.root.userData.measuredSupport, x=p?p[0]:st.x+.5, z=p?p[2]:st.y+.5;
         if (st.onFire || st.state === 'burnt' || (st.state === 'done' && st.burnProgress > 0.55)) {
-          this.particles.puffSmoke(st.x + 0.5, st.y + 0.5, true);
+          this.particles.puffSmoke(x, z, true);
         } else if (st.state === 'cooking') {
-          this.particles.puffSmoke(st.x + 0.5, st.y + 0.5, false);
+          this.particles.puffSmoke(x, z, false);
         }
       }
     }
@@ -694,13 +1230,25 @@ export class SceneManager {
     for (const cObj of this.customerObjs.values()) {
       const cust = cObj.data;
       if (!cust) continue;
+      const tilt=this.sunset?THREE.MathUtils.clamp((.82-this.camera.aspect)*.64,0,.24):0;
+      this.figureAxis.set(Math.cos(cObj.root.rotation.y),0,Math.sin(cObj.root.rotation.y));
+      cObj.body.quaternion.setFromAxisAngle(this.figureAxis,-tilt);
+      if (updateCustomerWalk(cObj, dt)) continue;
       const ratio = cust.patience / Math.max(1, cust.maxPatience);
+      const excited = ratio >= 0.3 && Array.isArray(cust.items) && cust.items.some((it) => it.served);
       if (ratio < 0.3) {
         cObj.body.position.y = Math.abs(Math.sin(now * 16 + cObj.phase)) * 0.12;
         cObj.head.rotation.z = Math.sin(now * 24 + cObj.phase) * 0.14;
+        poseCustomerArms(cObj, 'impatient', now);
+      } else if (excited) {
+        cObj.body.position.y = Math.abs(Math.sin(now * 9 + cObj.phase)) * 0.08;
+        cObj.head.rotation.z = Math.sin(now * 6 + cObj.phase) * 0.08;
+        poseCustomerArms(cObj, 'excited', now);
       } else {
-        cObj.body.position.y = Math.sin(now * 3.5 + cObj.phase) * 0.035;
+        cObj.body.position.y = Math.sin(now * 2.8 + cObj.phase) * 0.012;
+        cObj.body.rotateY(cObj.head.rotation.y > 0 ? .20 : -.20);
         cObj.head.rotation.z = Math.sin(now * 2 + cObj.phase) * 0.04;
+        poseCustomerArms(cObj, 'idle', now);
       }
     }
 
@@ -735,6 +1283,8 @@ export class SceneManager {
     }
 
     this.particles.update(dt);
+    this.camera.updateMatrixWorld();
+    this._placeChefNames();
     this.renderer.render(this.scene, this.camera);
   }
 }

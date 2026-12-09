@@ -1,0 +1,277 @@
+/* Hallmark · custom, existing arcade UI · signature: opposing full-body chef lineups. */
+/* Reference-led composition: keep the kitchen and top score bars visible between the cards. */
+.versus-intro {
+  --vs-ink: #33151c;
+  --vs-white: #fffaf1;
+  --vs-red: #e6493a;
+  --vs-red-light: #ff7462;
+  --vs-red-deep: #a8232c;
+  --vs-blue: #18c6c9;
+  --vs-blue-light: #71e5e7;
+  --vs-blue-deep: #086e79;
+  --vs-gold: #ffde77;
+  --vs-shadow: #230e1c66;
+  --vs-shade: #230e1c2b;
+  --vs-slide-ms: 400ms;
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  overflow: hidden;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: max(2.4%, var(--sal)) max(2.4%, var(--sar));
+  color: var(--vs-white);
+  isolation: isolate;
+}
+
+.versus-intro[hidden] { display: none; }
+
+.versus-intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, transparent 25%, var(--vs-shade));
+  animation: versus-fade-in 300ms ease-out both;
+}
+
+/* The matchup takes the place of the normal center countdown badge,
+   while the top HUD (including both scores and timer) remains visible. */
+#app:has(.versus-intro:not([hidden])) .countdown-overlay { visibility: hidden; }
+
+.versus-intro-team {
+  --panel-shape: polygon(0 0, 100% 5%, 100% 95%, 0 100%);
+  --slide-direction: -112%;
+  --panel-color: var(--vs-red);
+  --panel-light: var(--vs-red-light);
+  --panel-deep: var(--vs-red-deep);
+  --panel-border: clamp(3px, .55vmin, 5px);
+  position: relative;
+  width: min(31%, 460px);
+  height: 70%;
+  max-height: 660px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  padding: clamp(12px, 3.1vmin, 26px) clamp(8px, 1.8vw, 26px) clamp(15px, 4vmin, 32px);
+  gap: clamp(5px, 1.3vmin, 12px);
+  filter: drop-shadow(0 6px 8px var(--vs-shadow));
+  animation: versus-slide-in 440ms cubic-bezier(.18,.8,.27,1.05) both;
+}
+
+.versus-intro-team.blue {
+  --panel-shape: polygon(0 5%, 100% 0, 100% 100%, 0 95%);
+  --slide-direction: 112%;
+  --panel-color: var(--vs-blue);
+  --panel-light: var(--vs-blue-light);
+  --panel-deep: var(--vs-blue-deep);
+}
+
+.versus-intro-team[data-count="1"] { width: min(27%, 380px); }
+
+.versus-intro-team[data-count="3"],
+.versus-intro-team[data-count="4"] { width: min(42%, 600px); }
+
+.versus-intro-team::before,
+.versus-intro-team::after {
+  content: "";
+  position: absolute;
+  clip-path: var(--panel-shape);
+}
+
+.versus-intro-team::before {
+  inset: 0;
+  background: var(--vs-ink);
+  z-index: -2;
+}
+
+.versus-intro-team::after {
+  inset: var(--panel-border);
+  background: linear-gradient(170deg, var(--panel-light), var(--panel-color) 34%, var(--panel-color) 80%, var(--panel-deep));
+  z-index: -1;
+}
+
+.versus-intro-title {
+  color: var(--vs-white);
+  font-family: var(--font-display);
+  font-size: clamp(18px, 5.6vmin, 45px);
+  font-weight: 400;
+  text-align: center;
+  line-height: 1.06;
+  text-shadow: 0 .055em 0 var(--vs-ink), 0 .09em 0 var(--panel-deep);
+  -webkit-text-stroke: .09em var(--vs-ink);
+  paint-order: stroke fill;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.versus-intro-roster {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  gap: clamp(3px, .8vmin, 8px);
+  min-height: 0;
+}
+
+.versus-intro-pair {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: clamp(4px, .8vmin, 8px);
+}
+
+.versus-intro-models {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+
+.versus-intro-models .stage-3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.versus-intro-team[data-count="1"] .stage-3d-canvas { transform: scale(1.12); }
+
+.versus-intro-names {
+  display: grid;
+  grid-template-columns: repeat(var(--chef-count), minmax(0, 1fr));
+  gap: clamp(3px, .7vmin, 8px);
+  margin-inline: auto;
+  width: 100%;
+  max-width: 17rem;
+}
+
+.versus-intro-team[data-count="1"] .versus-intro-names { max-width: 12rem; }
+
+.versus-intro-name {
+  display: block;
+  border: clamp(1.5px, .3vmin, 2.5px) solid var(--vs-ink);
+  border-radius: 5px;
+  box-shadow: 0 2px 0 var(--vs-ink);
+  background: var(--panel-deep);
+  color: var(--vs-white);
+  padding: .28em .45em .31em;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(12px, 2.7vmin, 22px);
+  line-height: 1;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.versus-intro-name.is-self {
+  color: var(--vs-ink);
+  background: var(--vs-gold);
+}
+
+.versus-intro-vs {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-7deg);
+  z-index: 2;
+  font-family: var(--font-arcade);
+  font-size: clamp(45px, 13.8vmin, 120px);
+  line-height: 1;
+}
+
+.versus-intro-vs-word {
+  display: block;
+  color: var(--vs-white);
+  -webkit-text-stroke: .11em var(--vs-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 .07em 0 var(--vs-ink), .04em .13em 0 var(--vs-shadow);
+  animation: versus-pop 340ms 220ms cubic-bezier(.19,.9,.27,1.25) both;
+}
+
+.versus-intro-empty {
+  margin: auto;
+  font-family: var(--font-display);
+  text-align: center;
+  font-size: clamp(17px, 4vmin, 30px);
+  color: var(--vs-ink);
+}
+
+.versus-intro-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 6px;
+}
+
+.versus-intro-portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: min(42%, 144px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid var(--vs-ink);
+  background: var(--panel-deep);
+  font: clamp(20px, 7vmin, 48px)/1 var(--font-display);
+}
+
+.versus-intro-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.versus-intro.is-leaving::before,
+.versus-intro.is-leaving .versus-intro-vs-word { animation: versus-fade-out 230ms ease-in both; }
+.versus-intro.is-leaving .versus-intro-team { animation: versus-slide-out var(--vs-slide-ms) cubic-bezier(.4,0,.8,.25) both; }
+
+@keyframes versus-slide-in {
+  from { transform: translateX(var(--slide-direction)); }
+  to { transform: translateX(0); }
+}
+@keyframes versus-slide-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--slide-direction)); }
+}
+@keyframes versus-pop {
+  0% { transform: scale(.48); opacity: 0; }
+  66% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes versus-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes versus-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+@media (max-width: 720px) {
+  .versus-intro-team { width: 34%; height: 65%; }
+  .versus-intro-team[data-count="1"] { width: 29%; }
+  .versus-intro:has(.versus-intro-team[data-count="3"], .versus-intro-team[data-count="4"]) .versus-intro-vs { font-size: 10vmin; }
+}
+
+/* Narrow and tall: the second pair of a big team stands under the first. */
+@media (max-width: 720px) and (orientation: portrait) {
+  .versus-intro-team[data-count="3"] .versus-intro-roster,
+  .versus-intro-team[data-count="4"] .versus-intro-roster { flex-direction: column; }
+}
+
+/* Short landscape frames: sit a little lower so the score card and timer stay uncovered.
+   Big teams keep both pairs side by side (stacked pairs leave the chefs tiny) and stack the names. */
+@media (orientation: landscape) and (max-height: 420px) {
+  .versus-intro-team { height: 63%; margin-top: 12px; }
+  .versus-intro-team[data-count="3"] .versus-intro-names,
+  .versus-intro-team[data-count="4"] .versus-intro-names { grid-template-columns: minmax(0, 1fr); }
+  .versus-intro-team[data-count="3"] .versus-intro-pair { justify-content: flex-start; }
+}
+
+@media (orientation: portrait) {
+  .versus-intro-team,
+  .versus-intro-team[data-count="1"] { width: 43%; height: 60%; }
+  .versus-intro-title { font-size: clamp(17px, 5vmin, 34px); }
+  .versus-intro-vs { font-size: 11vmin; }
+}
+
+/* Reduced motion: main.css turns every animation off, so the lineup simply appears and is
+   removed after its timer, with no slide, pop or fade. */
