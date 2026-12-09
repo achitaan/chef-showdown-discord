@@ -12,15 +12,43 @@ import {
 const STATION_SHADOWS = false;
 const TAU = Math.PI * 2;
 const BOARD_BLUE = '#2f86b8';
+// r25/r26 Burger grill: charcoal-slate bed and ember strips.
+const GRILL_BED = '#72849a', GRILL_IRON = '#4e5c6a', GRILL_EMBER_LIFT = .012, GRILL_STRIP_WIDEN = 1.25;
+const GRILL_STRIP_BASE = '#3a2a20', GRILL_STRIP_GLOW = '#c8986f';
+let grillStrip = null;
+const GRILL_STEEL = '#6a7884', GRILL_GRATE = '#5d6b7a';
+// r26 Burger bin: the front plate's face, top-back and front-bottom (y, z) in kit units, and the emblem on it
+// (width in kit units, height as a share of the face, and a shift toward the face's top edge as a share of it).
+const BIN_EMBLEM_LIT = '#ffffff';
+const BIN_FACE = [[.40, .37], [.13, .51]], BIN_EMBLEM = { w: .42, h: .68, up: .04 }, BIN_RIM_Y = 1.11;
+// r25 Sushi: knife blades, rice-cooker body and charcoal nori (night has its own blade and nori values).
+const KNIFE_DAY = '#c6f0f8', KNIFE_NIGHT = '#bce6e8', COOKER_BODY = '#7db4dc', COOKER_BODY_NIGHT = '#99cdff', COOKER_RICE_GLOW = '#f6f9ff', COOKER_RICE_GLOW_I = 1, COOKER_RICE = '#fbfcff';
+let cookerRice = null;
+const NORI_DAY = ['#2a3530', '#35433d', '#485b52', '#596e65'], NORI_NIGHT = ['#252c3d', '#303a52', '#414f71', '#536182'];
 
 const recycleTexs = {}, brightEnamel = new WeakMap();
 // Sushi Showdown prep knife: a long pale-blue blade lying beside the board on a
 // slant, so it still reads as a knife (about 14 x 3 px) at play size.
-let paleBlade = null;
-function paleKnife(side, D, cz) {
-  paleBlade ??= new THREE.MeshBasicMaterial({ color: '#d4eaff', toneMapped: false });
+let paleBlade = null, paleBladeNight = null;
+// r26 measured day Sushi (card 5): linear gains on the salmon and tamago displays' saturated colours (own material
+// copies; white stripes, rice and the shared food materials stay) and on the bin shell.
+const SALMON_DAY_GAIN = new THREE.Color(1.15, 1.2, .2), TAMAGO_DAY_GAIN = new THREE.Color(1.16, 1.44, 2.4), BIN_TEAL_DAY_GAIN = new THREE.Color(2.3, 2.05, 1.15);
+const BUN_TRAY_GAIN = new THREE.Color(1.18, .86, 4.1);
+// r28: the rice self-light falls off as min(k, 1)^3 with the room's light level (r27: ^1.5).
+const RICE_GLOW_CURVE = 3;
+function liftSaturated(root, gain) {
+  root.traverse(o => {
+    const c = o.isMesh && o.material?.color, hsl = c && c.getHSL({}, THREE.SRGBColorSpace);
+    if (hsl && hsl.s > .35 && hsl.l > .2 && hsl.l < .85) { o.material = o.material.clone(); o.material.color.multiply(gain); }
+  });
+}
+
+function paleKnife(side, D, cz, night = false) {
+  // r25: blade albedo matched per stage lighting (ref day ~(195,236,243), night ~(183,226,229)).
+  paleBlade ??= new THREE.MeshBasicMaterial({ color: KNIFE_DAY, toneMapped: false });
+  paleBladeNight ??= new THREE.MeshBasicMaterial({ color: KNIFE_NIGHT, toneMapped: false });
   const g = new THREE.Group();
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.016, 0.62), paleBlade);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.016, 0.62), night ? paleBladeNight : paleBlade);
   blade.position.set(0, 0.008, -0.08);
   const handle = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.034, 0.2), new THREE.MeshLambertMaterial({ color: '#2b2f3c' }));
   handle.position.set(0, 0.017, 0.33);
@@ -32,7 +60,8 @@ function paleKnife(side, D, cz) {
   g.userData.keep = true;
   return g;
 }
-// bold: heavier strokes that stay white at 20 px (measured Showdown bins).
+// bold: heavier strokes that stay white at 20 px (measured Showdown bins). 'plate' (r25 Burger): a light green
+// label plate carrying a triangle of three chasing arrows, which still reads as the symbol at 20 px.
 function getRecycleTexture(bold = false) {
   if (recycleTexs[bold]) return recycleTexs[bold];
   const c = document.createElement('canvas');
@@ -40,6 +69,23 @@ function getRecycleTexture(bold = false) {
   c.height = 128;
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 128, 128);
+  if (bold === 'plate') {
+    ctx.fillStyle = '#5ccf7e';
+    ctx.beginPath(); ctx.roundRect(6, 6, 116, 116, 20); ctx.fill();
+    const P = [[64, 16], [112, 102], [16, 102]];
+    ctx.strokeStyle = '#ffffff'; ctx.fillStyle = '#ffffff'; ctx.lineWidth = 22; ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const [ax, ay] = P[i], [bx, by] = P[(i + 1) % 3], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      const s = [ax + dx * .16, ay + dy * .16], e = [ax + dx * .66, ay + dy * .66];
+      ctx.beginPath(); ctx.moveTo(...s); ctx.lineTo(...e); ctx.stroke();
+      // arrowhead pointing along the edge, toward the next corner
+      const tip = [ax + dx * .86, ay + dy * .86], nx = -uy, ny = ux;
+      ctx.beginPath(); ctx.moveTo(...tip); ctx.lineTo(e[0] - ux * 4 + nx * 17, e[1] - uy * 4 + ny * 17); ctx.lineTo(e[0] - ux * 4 - nx * 17, e[1] - uy * 4 - ny * 17); ctx.closePath(); ctx.fill();
+    }
+    const tex = recycleTexs[bold] = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
   ctx.strokeStyle = '#ffffff';
   ctx.fillStyle = '#ffffff';
   ctx.lineWidth = bold ? 27 : 12;
@@ -175,7 +221,20 @@ function buildGrill({ body, deck: D, itemAnchor, theme }) {
   if (grillKit) {
     // Burger Showdown: a darker iron bed and housing trim, so the lit bars stand out at 40 px.
     if (theme?.mapKey === 'sd_burger') {
-      tintPilotMaterials(grillKit, { iron: '#030405', 'hot-bronze': '#d2460c', coal: '#010101' });
+      tintPilotMaterials(grillKit, { iron: GRILL_IRON, 'hot-bronze': '#d2460c', coal: '#010101', bed: GRILL_BED, steel: GRILL_STEEL, grate: GRILL_GRATE });
+      // r26: the 1.65x ember widening is undone. The strips stay in the station bake (lit, emissive), lifted a little
+      // and 1.25x their kit width, so the desktop bar area (r24 413 px) nears the reference's 548. One material and one
+      // target (the desktop reference, the clearer one) on every screen. Their bake bucket draws after the screen grade
+      // (see createStationObject); the r25/r26 through-grade copy, whose strength followed the grade under the grills and
+      // so differed between phone and desktop, is gone (r26 device rule).
+      grillKit.traverse(o => {
+        if (!o.isMesh || !o.name.startsWith('grill_Glow')) return;
+        o.position.y += GRILL_EMBER_LIFT; o.scale.z *= GRILL_STRIP_WIDEN;
+        // The reference's own ember colour: a dark lit base under an emissive below the tone curve's shoulder.
+        grillStrip ??= Object.assign(o.material.clone(), { emissiveIntensity: 1 });
+        if (!grillStrip.userData.r26) { grillStrip.userData.r26 = true; grillStrip.color.set(GRILL_STRIP_BASE); grillStrip.emissive.set(GRILL_STRIP_GLOW); }
+        o.material = grillStrip;
+      });
       // A pale enamel tray under the grill, proud of the housing on every side (the housing itself is untouched).
       const tray = slab(1.06, 1.0, 0.04, 0.08, '#f6f7fa', { bevel: 0.012 });
       // Drawn after the station's soft contact shadow, which would otherwise grey its front edge.
@@ -444,14 +503,22 @@ function buildRiceCooker({ body, deck: D, itemAnchor, theme }) {
   const kit = kitModel('cooker', body, D);
   if (kit) {
     if (theme.mapKey==='sd_sushi') {
-      tintPilotMaterials(kit,{'pot-blue':'#21477b','pot-band':'#182d4b',steel:'#b3bac1'});
+      // r25: as in the reference, a white rice top inside a heavy black rim over a slate-blue body.
+      tintPilotMaterials(kit,{'pot-blue':theme.setting==='night_market'?COOKER_BODY_NIGHT:COOKER_BODY,'pot-band':'#15181f',steel:'#22262e',rice:COOKER_RICE});
+      // The rice reads near-white in the reference under both lights: a cool self-light of its own.
+      kit.traverse(o=>{if(o.isMesh&&o.material?.name==='rice'){o.material=cookerRice??=o.material.clone();cookerRice.emissive.set(COOKER_RICE_GLOW);cookerRice.emissiveIntensity=COOKER_RICE_GLOW_I;}});
     }
     // Hinged lid: SceneManager swings it shut while the rice cooks.
     const lid = kitPivot(kit, 'cooker_Lid'), riceDisplay = kitPivot(kit, 'cooker_Rice');
     lid.rotation.x = -0.96;
     lid.visible = false;
     bakeGroup(lid);
-    bakeGroup(riceDisplay);
+    const riceBake = bakeGroup(riceDisplay);
+    // r26 Sushi: the rice is a post-grade set (SceneManager._setupPostGrade): lit, tone-mapped and opaque, with a
+    // soft white self-light so it reads near-white in the reference under both lights without clipping.
+    // r27/r28: its self-light follows the room's light level as min(k, 1)^RICE_GLOW_CURVE (SceneManager), so a darker time of day dims it
+    // about as much as the lit rice around it, and it never rises above its full-light value.
+    if (theme.mapKey === 'sd_sushi') for (const m of riceBake) { m.userData.postGrade = true; if (m.material.emissive) m.material.userData.glowCurve = RICE_GLOW_CURVE; }
     const glowMesh = glowLayer(new THREE.SphereGeometry(0.1, 12, 8), '#ffae1a', false);
     put(glowMesh, 0, D + 0.27, 0.5);
     body.add(glowMesh);
@@ -571,9 +638,24 @@ function buildPrepBoard({ root, body, deck: D, theme, st, yaw, fit }) {
   if (flatPatty) display.add(put(puck(0.3, 0.026, '#ff7f93', 0.6, 40, 0.45), 0, 0, 0.07));
   display.position.set(cx, D + .035, cz + (sushi ? 0 : -0.07));
   if (tray) display.scale.setScalar(sushi?1.14:1.04);
+  // r25 Sushi: the nori sheets read charcoal, not dark green (own material copies; the shared food materials stay).
+  if (theme.mapKey === 'sd_sushi' && st.item === 'nori') {
+    const tones = theme.setting === 'night_market' ? NORI_NIGHT : NORI_DAY;
+    // the three stacked sheets and the pressed weave lines, darkest to lightest
+    const map = { '17301f': tones[0], '1f4630': tones[1], '2b5a3c': tones[2], '3f7450': tones[3] };
+    display.traverse(o => { const to = o.isMesh && map[o.material?.color?.getHexString()]; if (to) { o.material = o.material.clone(); o.material.color.set(to); } });
+  }
+  if (theme.mapKey === 'sd_sushi' && theme.setting !== 'night_market' && st.item === 'raw_salmon') {
+    liftSaturated(display, SALMON_DAY_GAIN);
+    // r28: a matte cut (roughness >= .65): the sheen lifted the flesh's blue toward the white fat.
+    display.traverse(o => { if (o.isMesh && o.material?.roughness !== undefined) { o.material = o.material.clone(); o.material.roughness = Math.max(.65, o.material.roughness); } });
+  }
+  // r27 Burger: the bun-station tray's crust (own material copy; the crumb and the shared bun material stay) takes the
+  // reference's rosier colour (one shared world box, card 1 target).
+  if (theme.mapKey === 'sd_burger' && st.item === 'bun') display.traverse(o => { if (o.isMesh && o.material?.color?.getHexString() === 'dd8f37') { o.material = o.material.clone(); o.material.color.multiply(BUN_TRAY_GAIN); } });
   body.add(display);
 
-  if (withKnife && theme.mapKey === 'sd_sushi') body.add(paleKnife(side, D, cz));
+  if (withKnife && theme.mapKey === 'sd_sushi') body.add(paleKnife(side, D, cz, theme.setting === 'night_market'));
   else if (withKnife) {
     const knife = cloneKitModel('knife') ?? chefKnife();
     knife.scale.setScalar(1.05);
@@ -605,13 +687,14 @@ function buildTrash({ body, deck: D, theme }) {
   const light = shadeColor(shell, 0.1);
   const kit = kitModel('bin', body, D);
   if (kit) {
-    tintPilotMaterials(kit, { bin: shell, 'bin-light': shadeColor(shell, 0.14) });
+    const dayTeal = theme.mapKey === 'sd_sushi' && theme.setting !== 'night_market' ? s => '#' + new THREE.Color(s).multiply(BIN_TEAL_DAY_GAIN).getHexString() : s => s;
+    tintPilotMaterials(kit, { bin: dayTeal(shell), 'bin-light': dayTeal(shadeColor(shell, 0.14)) });
     const measured = theme.mapKey==='sd_burger'||theme.mapKey==='sd_sushi';
     if (measured) {
       const pocket=findPilotPart(kit,'bin_Pocket');
       if(pocket){pocket.scale.y*=1.28;pocket.position.y-=.04;pocket.position.z+=.035;}
       const rim=findPilotPart(kit,'bin_Rim');
-      if(rim)rim.scale.y*=1.11;
+      if(rim)rim.scale.y*=theme.mapKey==='sd_burger'?BIN_RIM_Y:1.11;
       // Sushi: a slimmer bin, so the pocket below steps out from it.
       if(theme.mapKey==='sd_sushi'){kit.scale.x*=.86;if(pocket)pocket.scale.x/=.86;}
     }
@@ -621,7 +704,28 @@ function buildTrash({ body, deck: D, theme }) {
     // Measured Showdown rooms: a larger white emblem standing on the face of the
     // enlarged pocket (the pocket otherwise hides the stock one).
     if (measured) { icon.material.map = getRecycleTexture(true); icon.material.toneMapped = false; icon.scale.setScalar(sushi ? 1.95 : 1.7); icon.position.set(0, D + (sushi ? 0.25 : 0.17), sushi ? 0.47 : 0.56); icon.rotation.set(sushi ? -0.95 : -0.5, 0, 0); icon.renderOrder = 3; }
-    body.add(icon);
+    // r26 Burger: the emblem is a depth-tested decal on the bin's own face. The front plate is re-seated for it so its
+    // face runs from just in front of the rim's front band down onto the pocket's top front edge (it was mostly
+    // buried in the enlarged pocket); the emblem lies on that face, 0.005 out along its normal with a polygon offset,
+    // inside the face's outline, and draws before the chefs' glass domes. People in front of the bin hide it.
+    if (measured && !sushi) {
+      const plate = findPilotPart(kit, 'bin_Plate');
+      if (plate) {
+        const [top, front] = BIN_FACE, dy = top[0] - front[0], dz = front[1] - top[1], len = Math.hypot(dy, dz), tilt = Math.atan2(dy, dz);
+        const n = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt)), mid = new THREE.Vector3(0, (top[0] + front[0]) / 2, (top[1] + front[1]) / 2);
+        plate.rotation.set(tilt, 0, 0); plate.scale.z = len / .32; plate.position.copy(mid).addScaledVector(n, -.025);
+        // r28: a lit decal (it was unlit white): it takes the room's light and its time of day like the bin it sits on,
+        // so the phone reference's afternoon round reads it cream (max lum ~190) while the desktop round 1 reads white.
+        icon.material.dispose(); icon.material = new THREE.MeshLambertMaterial({ map: getRecycleTexture('plate'), color: BIN_EMBLEM_LIT, transparent: true });
+        icon.material.depthTest = true; icon.material.depthWrite = false;
+        icon.material.polygonOffset = true; icon.material.polygonOffsetFactor = -1; icon.material.polygonOffsetUnits = -1;
+        icon.geometry.dispose(); icon.geometry = new THREE.PlaneGeometry(BIN_EMBLEM.w, len * BIN_EMBLEM.h);
+        icon.position.copy(mid).addScaledVector(n, .005).add(new THREE.Vector3(0, dy, -dz).multiplyScalar(BIN_EMBLEM.up)); icon.rotation.set(tilt - Math.PI / 2, 0, 0); icon.scale.setScalar(1);
+        icon.renderOrder = 2; icon.userData.noBake = true;
+        kit.add(icon);
+      }
+    }
+    if (!icon.parent) body.add(icon);
     const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.43, 0.12), new THREE.MeshBasicMaterial({
       map: makeCrateLabelTexture('TRASH', sushi ? '#147c6c' : '#0f766e') }));
     put(tag, 0, D + 0.372, -0.35, -Math.PI / 2 + 0.06, 0, 0);
@@ -732,10 +836,11 @@ function showdownBuilder(args) {
     if(!omTray)body.add(put(slab(.82,.80,.04,.07,'#35678c'),0,D,0));
     else if(theme.mapKey==='sd_sushi')omTray.scale.y*=.55;
     const rolled=createFoodParts('omelette_block',theme.id);rolled.scale.setScalar(1.80);
+    if(theme.mapKey==='sd_sushi'&&theme.setting!=='night_market')liftSaturated(rolled,TAMAGO_DAY_GAIN);
     body.add(put(rolled,0,D+(theme.mapKey==='sd_sushi'?.04:.055),0));
     if(theme.mapKey==='sd_sushi'){
       // A knife lies beside the omelette, as on the salmon board.
-      body.add(paleKnife(args.yaw<0?-1:1,D,0));
+      body.add(paleKnife(args.yaw<0?-1:1,D,0,theme.setting==='night_market'));
     }
     return {};
   }
@@ -1220,7 +1325,10 @@ export function createStationObject(st, restaurantTheme) {
     bakeGroup(knife);
   }
   if (glowMesh) glowMesh.userData.noBake = true;
-  bakeGroup(root, { castShadow: STATION_SHADOWS, receiveShadow: false });
+  const baked = bakeGroup(root, { castShadow: STATION_SHADOWS, receiveShadow: false });
+  // r26 Burger grill: the ember strips' own bake bucket (one emissive colour) is a post-grade set (SceneManager._setupPostGrade):
+  // a light source keeps the same colour on every screen instead of taking the screen-space grade's local wash.
+  if (restaurantTheme.mapKey === 'sd_burger' && st.type === 'grill') for (const m of baked) if (m.material.emissive?.getHexString() === GRILL_STRIP_GLOW.slice(1)) m.userData.postGrade = true;
 
   return {
     root,

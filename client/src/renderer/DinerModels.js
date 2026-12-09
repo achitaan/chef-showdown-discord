@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { bakeGroup, makeInstanced, shade, lam, phong } from './RenderUtils.js';
 import { CAMPAIGN_ART, FESTIVAL_ART } from './RestaurantArt.js';
@@ -149,6 +150,12 @@ function place(cx, cz, yaw, lx, ly, lz, extra = {}) {
 }
 
 const tableDishes = new Map();
+// r26 measured Burger diner: per-dish colour gains for the two far table burgers (left, right), on the baked colours.
+// gain: [r, g, b, white] on the fillings and plate (weighted by saturation); bunGain: [r, g, b] on the bun.
+// r28: the right (far) burger sits a little right and back and is 1.4x, as large as the reference's on its table.
+const GRADED_DISH = [{ gain: [1.4, 1.2, 1.2, 1.25], bunGain: [2.4, 1.5, 2.6] }, { gain: [1.4, 1.2, 1.2, 1.25], bunGain: [1.24, 0.81, 2.7], scale: 1.4, dx: .128, dz: -.07 }];
+const GRADED_BUN = 'dd8f37', GRADED_BUN_GLOW = '#6a2a06';
+const NIGHT_PIT_GAIN = [1.85, 2.4, 2.5];
 
 function addTableDish(group, restaurantId, dish, spots, pale = 0) {
   const key = dish + ':' + pilotModelsReady() + (pale ? ':pale' + pale : '');
@@ -165,6 +172,48 @@ function addTableDish(group, restaurantId, dish, spots, pale = 0) {
   }
   for (const mesh of tableDishes.get(key)) {
     group.add(makeInstanced(mesh.geometry, mesh.material, spots));
+  }
+}
+
+// r26 measured Burger diner: the far table burgers as one lit, opaque mesh per material bucket (the same draw
+// calls as the instanced version). Each dish carries its own gain on the baked colours, weighted by saturation:
+// bun, cheese and lettuce take the warm gain, the near-white plate and sesame the neutral one. The meshes are a
+// post-grade set (SceneManager._setupPostGrade): the day-window wash (alpha ~0.46 over the far tables)
+// otherwise caps a bun near R 165 against the reference's 230.
+function addGradedDishes(group, restaurantId, dish, spots) {
+  const model = createFoodMesh(dish, restaurantId);
+  model.traverse(part => { if (part.isMesh) { part.geometry = part.geometry.clone(); part.material = part.material.clone(); } });
+  // The bun is split out into its own lit material (its own bake bucket), so it can carry a soft warm self-light
+  // that flattens its shading toward the reference's evenly lit buns without lifting the plate or the fillings.
+  model.updateMatrixWorld(true);
+  const bunModel = new THREE.Group(), buns = [];
+  model.traverse(part => { if (part.isMesh && part.material.color?.getHexString() === GRADED_BUN) buns.push(part); });
+  for (const part of buns) {
+    bunModel.add(new THREE.Mesh(part.geometry.clone().applyMatrix4(part.matrixWorld), part.material));
+    part.removeFromParent(); part.geometry.dispose();
+  }
+  const bunBaked = buns.length ? bakeGroup(bunModel) : [];
+  const baked = [...bakeGroup(model), ...bunBaked], m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  for (const mesh of baked) {
+    const bun = bunBaked.includes(mesh);
+    const parts = spots.map(({ x, y, z, sx = 1, sy = 1, sz = 1, gain, bunGain }) => {
+      const g = mesh.geometry.clone(), c = g.attributes.color;
+      for (let i = 0; i < c.count; i++) {
+        const r = c.getX(i), gg = c.getY(i), b = c.getZ(i), t = Math.min(1, Math.max(0, (Math.max(r, gg, b) - Math.min(r, gg, b) - .1) / .3));
+        if (bun) c.setXYZ(i, r * bunGain[0], gg * bunGain[1], b * bunGain[2]);
+        else c.setXYZ(i, r * (gain[3] + (gain[0] - gain[3]) * t), gg * (gain[3] + (gain[1] - gain[3]) * t), b * (gain[3] + (gain[2] - gain[3]) * t));
+      }
+      return g.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz)));
+    });
+    // Lambert: lit by the room's lights (and its time-of-day state) like the rest, without the standard
+    // material's sheen, which put a pale cap on the far buns.
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: mesh.material.side,
+      emissive: bun ? GRADED_BUN_GLOW : mesh.material.emissive, emissiveIntensity: bun ? 1 : mesh.material.emissiveIntensity });
+    mesh.material.dispose();
+    const merged = new THREE.Mesh(mergeGeometries(parts), material);
+    parts.forEach(p => p.dispose()); mesh.geometry.dispose();
+    merged.userData.postGrade = true;
+    group.add(merged);
   }
 }
 
@@ -397,6 +446,9 @@ export function createDinerEnvironment({ restaurantId, theme, width: W, height: 
   kitchenFloor.rotation.x = -Math.PI / 2;
   kitchenFloor.position.set(W / 2, 0.002, H / 2);
   kitchenFloor.receiveShadow = true;
+  // r26 measured night Sushi: the cooks' slate reads a lighter, greyer stone in the reference, (66,49,59) against
+  // our (45,21,28) under the night grade.
+  if (theme.mapKey === 'sd_sushi' && market) kitchenFloor.material.color.setRGB(...NIGHT_PIT_GAIN);
   group.add(kitchenFloor);
   if(recessedDiner) {
     // The long blue insets break up the surrounding checker field just
@@ -459,9 +511,9 @@ export function createDinerEnvironment({ restaurantId, theme, width: W, height: 
       ? buildSunsetRear({ bays, x0, x1, z1, backZ: BACK_Z, floorMaterial: dinerMat })
       : buildDinerRear({ bays, x0, x1, z1, backZ: BACK_Z, measured: theme.mapKey === 'sd_burger' });
     group.add(rear.group);
-    // Burger Showdown: the booth burgers are smaller (0.7x) and paler, as in the measured room.
-    const boothDish = theme.mapKey === 'sd_burger' ? { s: 1.05, pale: .24 } : { s: 1.5, pale: 0 };
-    if (rear.dishes) addTableDish(group, restaurantId, 'classic_burger', rear.dishes.map(([x, y, z]) => ({ x, y, z, sx: boothDish.s, sy: boothDish.s, sz: boothDish.s })), boothDish.pale);
+    // Burger Showdown: the booth burgers are smaller (0.7x); r25/r26: full-colour, lifted warm per dish (see addGradedDishes).
+    if (rear.dishes && theme.mapKey === 'sd_burger') addGradedDishes(group, restaurantId, 'classic_burger', rear.dishes.map(([x, y, z], i) => { const g = GRADED_DISH[i] ?? GRADED_DISH[0], s = g.scale ?? 1.05; return { x: x + (g.dx ?? 0), y, z: z + (g.dz ?? 0), sx: s, sy: s, sz: s, ...g }; }));
+    else if (rear.dishes) addTableDish(group, restaurantId, 'classic_burger', rear.dishes.map(([x, y, z]) => ({ x, y, z, sx: 1.5, sy: 1.5, sz: 1.5 })), 0);
     return { group, kitchenFloor, palette: pal, doorPosition: rear.doorPosition, lamps: rear.lamps,
       bounds: { x0, x1, z0: BACK_Z, z1, wallH: WALL_H } };
   }

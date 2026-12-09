@@ -19,6 +19,7 @@ export class ParticleSystem {
       mesh.position.set(x + (Math.random() - 0.5) * 0.25, y, z + (Math.random() - 0.5) * 0.25);
       const ang = Math.random() * Math.PI * 2;
       const spd = speed * (0.4 + Math.random() * 0.8);
+      if (this.fxLayer != null) mesh.layers.set(this.fxLayer);
       this.scene.add(mesh);
       this.particles.push({
         mesh,
@@ -44,7 +45,8 @@ export class ParticleSystem {
     );
     mesh.position.set(x + (Math.random() - 0.5) * 0.22, 1.08, z + (Math.random() - 0.5) * 0.22);
     mesh.scale.setScalar(0.9 + Math.random() * 0.7);
-    this.scene.add(mesh);
+    if (this.fxLayer != null) mesh.layers.set(this.fxLayer);
+      this.scene.add(mesh);
     this.particles.push({
       mesh,
       vx: (Math.random() - 0.5) * 0.35,

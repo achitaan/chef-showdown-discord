@@ -104,6 +104,8 @@ const _qParent = new THREE.Quaternion();
 const _qTarget = new THREE.Quaternion();
 const _boxTmp = new THREE.Box3();
 const _vecTmp = new THREE.Vector3();
+// r27: the results line-up is composed for this aspect on every screen (see _fitCamera).
+const RESULTS_ASPECT = 16 / 9;
 
 function findAnkles(chefObj) {
   if (Array.isArray(chefObj.ankles) && chefObj.ankles.length >= 2) return chefObj.ankles;
@@ -644,8 +646,10 @@ export class LobbyStage3D {
     cam.updateProjectionMatrix();
     if (!this.chefs.length) return;
 
-    const isPortrait = typeof window !== 'undefined' && window.innerWidth <= window.innerHeight;
-    if (this.stageMode === 'results' && !isPortrait) {
+    // r27: one results line-up on every screen. The chefs stand where the 16:9 composition puts them (their world
+    // positions and scales no longer follow this screen's orientation or aspect); only the camera adapts: the composed
+    // camera when the whole line-up fits the frame, else a fit to the line-up's box (portrait and narrow screens).
+    if (this.stageMode === 'results') {
       const count = this.chefs.length;
       const slots = count === 1
         ? [{ tx: 0.56, feetY: 0.87, heightFrac: 0.645 }]
@@ -688,38 +692,24 @@ export class LobbyStage3D {
         const z = D * (1 - depthScale);
         const scale = (slot.heightFrac / f0) * depthScale;
         const ndcX = 2 * slot.tx - 1;
-        const halfW = (D - z) * tanV * cam.aspect;
+        const halfW = (D - z) * tanV * RESULTS_ASPECT;
         const x = ndcX * halfW;
         entry.obj.root.scale.setScalar(scale);
         entry.obj.root.position.set(x, 0, z);
       });
       this.duoGroup.updateMatrixWorld(true);
-      this.onLayoutChange?.(this.getChefScreenAnchors());
-      return;
-    }
-
-    if (this.stageMode === 'results' && isPortrait) {
-      const count = this.chefs.length;
-      const layout = count === 1
-        ? [{ x: 0, z: 0, s: 1.0 }]
-        : count === 2
-          ? [{ x: -0.44, z: 0.25, s: 1.0 }, { x: 0.62, z: -0.45, s: 0.80 }]
-          : count === 3
-            ? [{ x: 0, z: 0.28, s: 1.0 }, { x: 0.88, z: -0.42, s: 0.78 }, { x: -0.88, z: -0.46, s: 0.76 }]
-            : [
-                { x: -0.18, z: 0.30, s: 1.0 },
-                { x: 0.74, z: -0.40, s: 0.78 },
-                { x: -1.04, z: -0.48, s: 0.75 },
-                { x: 1.48, z: -0.56, s: 0.73 },
-              ];
-      this.chefs.forEach((entry, idx) => {
-        const p = layout[Math.min(idx, layout.length - 1)];
-        entry.obj.root.scale.setScalar(p.s);
-        entry.obj.root.position.set(p.x, 0, p.z);
-      });
-      this.duoGroup.updateMatrixWorld(true);
-      const box = this._computeChefsBox();
-      this._fitBox(box, 0.90, 0.92, 0.01);
+      // Each chef's own box must stay inside the composed frame (the union box's corners would mix depths).
+      const v = new THREE.Vector3();
+      let fits = true;
+      for (const entry of this.chefs) {
+        const b = new THREE.Box3();
+        entry.obj.bodyGroup.traverse((n) => { if (n.isMesh && n.visible && isVisibleChain(n)) b.expandByObject(n); });
+        if (b.isEmpty()) continue;
+        for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+          v.set(x, y, z).project(cam); if (Math.abs(v.x) > .96 || Math.abs(v.y) > .98) fits = false;
+        }
+      }
+      if (!fits) this._fitBox(this._computeChefsBox(), 0.90, 0.92, 0.01);
       this.onLayoutChange?.(this.getChefScreenAnchors());
       return;
     }
@@ -815,6 +805,7 @@ export class LobbyStage3D {
 
       specs.forEach((spec, idx) => {
         const obj = createChefModel(spec, {
+          hemEase: idx === 0,
           restaurantId: spec.restaurantId || 'burger_diner',
           isSelf: false,
         });

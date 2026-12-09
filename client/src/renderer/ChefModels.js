@@ -91,7 +91,8 @@ export function createChefModel(chefData,opts={}){
   const faceMat=new THREE.MeshBasicMaterial({map:fallbackTex,toneMapped:false,alphaTest:.5});
   const id=chefData.hat||'toque',hat=buildHat(id,accent);
   const {head,portrait,port}=helmet(faceMat,accent,hat,id);
-  const rig=chefUniform(accent,CAMPAIGN_ART[opts.restaurantId]?.uniform);
+  // r26: the r25 hem clearance (knee-bulge capsule) is limited to the first chef slot (opts.hemEase).
+  const rig=chefUniform(accent,CAMPAIGN_ART[opts.restaurantId]?.uniform,Boolean(opts.hemEase));
   const {legL,legR,armL,armR}=rig;
   bodyGroup.add(rig.torso,head,legL,legR,armL,armR);
   const elbows=[rig.elbowL,rig.elbowR],handAnchors=elbows.map((e,i)=>{

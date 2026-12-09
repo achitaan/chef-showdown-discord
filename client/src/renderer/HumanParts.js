@@ -2,7 +2,7 @@ import * as T from 'three';
 import { bakeGroup, std } from './RenderUtils.js';
 
 const tau = 2*Math.PI;
-const ink='#222229', ivory='#fffbef', rubber='#e0ded4';
+const ink='#222229', ivory='#fffbef', rubber='#e0ded4', CHEF0_SHOE='#f2f0ea';
 const sew=g=>bakeGroup(g,{castShadow:true});
 // Capture owned geometry at construction: later food children and avatar
 // textures belong to shared caches. Endless queues discard figures on removal.
@@ -66,9 +66,12 @@ const THIGH=.064,give=(d,c)=>d>c?d-c:d<-c?d+c:0;
 // below the hip -> widest radius, chef and buyer) plus a few millimetres,
 // from the hip to above the knee. Cloth that already clears it never moves.
 const SHELL=[[0,.034],[.012,.046],[.06,.054],[.152,.061]],KNEE=.3;
+// r25: chef coats only (legs with knee morphs): extra ease round each thigh from 8-12 cm below the hip down,
+// so the morphed, bent thigh never shows a sliver at the hem's lower edge. Higher cloth is untouched.
+const HEM_EASE=.012;
 const shell=t=>{for(let i=1;i<SHELL.length;i++)if(t<=SHELL[i][0]){const [a,ra]=SHELL[i-1],[b,rb]=SHELL[i];return ra+(rb-ra)*(t-a)/(b-a)}return SHELL.at(-1)[1]};
-function drape(torso,legs,hip,waist){
-  let parts=null,last=null;
+function drape(torso,legs,hip,waist,hemEase=false){
+  let parts=null,last=null,bulge=null;
   const prepare=()=>{
     parts=[];
     const S=torso.scale,cx=(legs[0].position.x+legs[1].position.x)/2,cz=(legs[0].position.z+legs[1].position.z)/2;
@@ -131,7 +134,12 @@ function drape(torso,legs,hip,waist){
     });
     const [[lx,lz,lt,lg],[rx,rz,rt,rg]]=lean;
     // Each thigh as a capsule round its axis: no cloth may stay inside it.
-    const axes=legs.map(leg=>{_down.set(0,-1,0).applyQuaternion(leg.quaternion);return [leg.position.x,leg.position.y,leg.position.z,_down.x,_down.y,_down.z]});
+    // r25: chef trousers carry knee-bend morphs that push the lower thigh forward (up to ~2.3 cm at the knee);
+    // the capsule grows by that full bulge toward the knee, so the hem clears the bent knee in every pose.
+    // r26: only where the caller asks for it (the first chef slot); other figures keep the r24 drape.
+    bulge??=legs.map(leg=>{if(!hemEase)return [0,0];const th=leg.children.find(c=>c.isMesh&&c.geometry.morphAttributes?.position?.length),kn=leg.children.find(c=>c.isGroup);
+      return th&&kn?[-kn.position.y,Math.hypot(.025*th.scale.z,.009*th.scale.y)]:[0,0]});
+    const axes=legs.map((leg,j)=>{_down.set(0,-1,0).applyQuaternion(leg.quaternion);return [leg.position.x,leg.position.y,leg.position.z,_down.x,_down.y,_down.z,...bulge[j]]});
     for(const p of parts){
       const {pos,nor,rest,restN,ids,at,pin,out,side,ride,clear,group,tris,sum,slot}=p,P=pos.array,N=nor.array,box=p.m.geometry.boundingBox.copy(p.still);
       for(let k=0;k<ids.length;k++){
@@ -147,11 +155,20 @@ function drape(torso,legs,hip,waist){
           const right=Math.min(1,Math.max(0,side[k]+(dr*(rx*nx+rz*nz)-dl*(lx*nx+lz*nz))/.04));
           x+=(1-right)*dl*lx+right*dr*rx;z+=(1-right)*dl*lz+right*dr*rz;
         }
-        for(const [hx,hy,hz,ax,ay,az] of axes){
+        for(const [hx,hy,hz,ax,ay,az,bL,bA] of axes){
           const px=x-hx,py=y-hy,pz=z-hz,t=px*ax+py*ay+pz*az;
-          if(t<=0||t>KNEE)continue;
-          const qx=px-t*ax,qy=py-t*ay,qz=pz-t*az,d=Math.hypot(qx,qy,qz),R=shell(t);
+          if(t<=0||t>(bA?Math.max(KNEE,bL):KNEE))continue;
+          const qx=px-t*ax,qy=py-t*ay,qz=pz-t*az,d=Math.hypot(qx,qy,qz),R=shell(t)+(bA?HEM_EASE*smooth(.08,.12,t)+bA*Math.max(0,1-Math.abs(t-bL)/.12):0);
           if(d>=R)continue;
+          if(bA){
+            // r25 chef coats: clear the thigh by moving the cloth level (in the hip frame), not along the
+            // thigh's normal, which on a forward-bent thigh drags the hem down across the knee.
+            const hl=Math.hypot(qx,qz);
+            if(hl>1e-5){
+              const hx_=qx/hl,hz_=qz/hl,hd=hx_*ax+hz_*az,wx=hx_-hd*ax,wy=-hd*ay,wz=hz_-hd*az,A=wx*wx+wy*wy+wz*wz;
+              if(A>.05){const B=2*(qx*wx+qy*wy+qz*wz),C=d*d-R*R,k=(-B+Math.sqrt(B*B-4*A*C))/(2*A);x+=hx_*k;z+=hz_*k;continue}
+            }
+          }
           const s=d>1e-5?R/d-1:0;
           if(s){x+=qx*s;y+=qy*s;z+=qz*s}
           else{x+=out[k*2]*R;z+=out[k*2+1]*R}
@@ -276,10 +293,13 @@ function leg(parent,s,chef,pants,shoe,dress){
       a.name=i?'FullBend':'HalfBend';return a;
     });thigh.updateMorphTargets();
   }
-  loft(knee,pants,[[-shin+.088,.036,.041,0,-.009],[-shin+.119,.041,.044,0,-.012],[-.136,.048,.052,0,-.008],[-.055,.053,.054],[.025,.047,.049]]);
+  // r28 chefs: the trousers taper to a narrow cuff above the shoe, and the shoe collar closes round it (no opening).
+  loft(knee,pants,chef?[[-shin+.088,.029,.032,0,-.009],[-shin+.119,.033,.036,0,-.012],[-.136,.037,.040,0,-.008],[-.095,.045,.048,0,-.004],[-.055,.053,.054],[.025,.047,.049]]
+    :[[-shin+.088,.036,.041,0,-.009],[-shin+.119,.041,.044,0,-.012],[-.136,.048,.052,0,-.008],[-.055,.053,.054],[.025,.047,.049]]);
   const foot=joint(knee,0,-shin,0);foot.rotation.y=s*.10;
   loft(foot,rubber,[[.005,.052,.114,0,.042],[.01,.062,.12,0,.041],[.032,.063,.124,0,.042],[.04,.059,.12,0,.042]]);
-  loft(foot,shoe,[[.035,.061,.119,0,.041],[.054,.062,.117,0,.043],[.074,.057,.095,0,.025],[.10,.048,.066,0,.005],[.126,.045,.05,0,-.011]]);
+  loft(foot,shoe,chef?[[.035,.061,.119,0,.041],[.054,.062,.117,0,.043],[.074,.057,.095,0,.025],[.10,.048,.066,0,.005],[.126,.035,.039,0,-.011]]
+    :[[.035,.061,.119,0,.041],[.054,.062,.117,0,.043],[.074,.057,.095,0,.025],[.10,.048,.066,0,.005],[.126,.045,.05,0,-.011]]);
   oval(foot,ivory,0,.054,.123,.054,.027,.045);
   if(chef)for(let k=0;k<3;k++)cord(foot,ivory,[[-.035,.094+k*.011,.077-k*.019],[0,.105+k*.01,.077-k*.019],[.034,.095+k*.011,.075-k*.019]],.0055);
   for(const side of [-1,1])cord(foot,rubber,[[side*.051,.078,-.016],[side*.055,.066,.024],[side*.058,.065,.057]],.006);
@@ -325,7 +345,7 @@ function apron(g,accent){
   cord(g,accent,[[-.113,.716,.068],[-.094,.682,.087],[-.096,.648,.087]],.009);
   cord(g,'#dcd4c5',[[.033,.658,.118],[.032,.602,.121],[.056,.59,.116],[.089,.606,.104],[.087,.656,.102]],.0037);
 }
-export function chefUniform(accent,wardrobe){
+export function chefUniform(accent,wardrobe,hemEase=false){
   const torso=joint(null),white=wardrobe?.jacket??'#fffaf0',skin='#e5a879';
   loft(torso,white,[[.605,.132,.091],[.652,.135,.096],[.747,.119,.096],[.863,.128,.106],
     [.967,.148,.106],[1.021,.144,.099],[1.05,.12,.08],[1.076,.066,.061]]);
@@ -358,8 +378,11 @@ export function chefUniform(accent,wardrobe){
   }
   sew(torso);
   torso.scale.set(.82,1,.87);
-  const [legL,kneeL,trouserL]=leg(null,-1,true,'#26262e',ink),[legR,kneeR,trouserR]=leg(null,1,true,'#26262e',ink);
-  drape(torso,[legL,legR],null,[.68,.78]);
+  // r27: the first chef slot (the same flag as its hem clearance) wears white shoe uppers, as the reference's lead
+  // chef does; every other figure keeps the dark pair.
+  const shoe=hemEase?CHEF0_SHOE:ink;
+  const [legL,kneeL,trouserL]=leg(null,-1,true,'#26262e',shoe),[legR,kneeR,trouserR]=leg(null,1,true,'#26262e',shoe);
+  drape(torso,[legL,legR],null,[.68,.78],hemEase);
   const [armL,elbowL]=arm(null,-1,1.013,skin,white,ink,false),[armR,elbowR]=arm(null,1,1.013,skin,white,ink,false);
   for(const [s,a,e] of [[-1,armL,elbowL],[1,armR,elbowR]]){
     a.position.x=s*.115;a.position.y+=s*.009;

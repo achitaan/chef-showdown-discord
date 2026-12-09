@@ -160,6 +160,7 @@ export function wellShadow(w, d, opacity = .45, color = '#170d22', reach = .2) {
 
 // Opening angle of the measured diner's door leaf (radians about y).
 const boothCream = new WeakMap();
+const BOOTH_PANEL = '#f2d6d6', BOOTH_PANEL_GLOW = '#6a2a20', BOOTH_PANEL_EDGE = '#f4f1f6', BOOTH_EDGE = .045;
 const DOOR_TURN = -1.42;
 export function partKit() {
   const lists = { box: [], crisp: [], slab: [], soft: [], cyl: [], chrome: [], ball: [], lit: [], litCyl: [], glow: [], board: [] };
@@ -201,7 +202,10 @@ export function partKit() {
       holder.name = 'Kit furniture';
       for (const model of kit.models) holder.add(model);
       group.add(holder);
-      bakeGroup(holder, { lambert: true, receiveShadow, castShadow });
+      const baked = bakeGroup(holder, { lambert: true, receiveShadow, castShadow });
+      // r25/r26: the measured booths' back panels (their own emissive bucket, so one merged, opaque, lit mesh) are a
+      // post-grade set: the day-window wash (alpha ~0.38 there) caps them near R 180 against the reference's 207.
+      for (const m of baked) if (m.material.emissive?.getHexString() === BOOTH_PANEL_GLOW.slice(1)) m.userData.postGrade = true;
     }
     if (kit.shadows.length) group.add(floorShadows(kit.shadows));
   };
@@ -254,6 +258,8 @@ export const DINER_SET = {
   red: '#e0525d', redDeep: '#b53c49', stripe: '#fff3ee', top: '#ee7479', rim: '#ffd3da',
   stool: '#f47a90', chrome: '#d6cdea', ketchup: '#e23b33', mustard: '#f6c63c',
 };
+// r25 measured Burger diner tables: the same set, with the bottles lifted.
+const MEASURED_TABLE_SET = { ...DINER_SET, condimentGain: 1.6 };
 
 /**
  * Booth bench. axis 'z': the bench runs away from the camera and the sitter
@@ -283,11 +289,20 @@ export function bench(kit, { x, z, len, axis = 'z', face = 1, set = DINER_SET, b
       if (skin) {
         // Its own pale vinyl (not the bolster's tinted stripe material). r24: two unglared
         // reference samples on the panel read light neutral grey (185,178,187) and (163,160,170), not cream.
-        if (!boothCream.has(skin)) { const m = skin.clone(); m.color.set('#f4f1f6'); m.name = 'bench_BackPanelCream'; boothCream.set(skin, m); }
-        const panel = new THREE.Mesh(new RoundedBoxGeometry(1.9, .62, .03, 2, .012), boothCream.get(skin));
+        // r25: the band under the inserts reads light (re-sampled ref band ~(207,167,176)) though the
+        // booth backs sit in the dim far room, so the vinyl carries a soft warm self-light of its own.
+        if (!boothCream.has(skin)) { const m = skin.clone(); m.color.set(BOOTH_PANEL); m.emissive?.set(BOOTH_PANEL_GLOW); m.name = 'bench_BackPanelCream'; boothCream.set(skin, m); }
+        if (!boothCream.has(boothCream)) { const m = skin.clone(); m.color.set(BOOTH_PANEL_EDGE); m.name = 'bench_BackPanelEdge'; boothCream.set(boothCream, m); }
+        // r25: baked as its own emissive bucket, which kit.flush draws after the screen grade (depth still applies).
+        // r26: except its top edge, a thin strip in the r24 vinyl drawn with the room, so the row where the panel
+        // meets the cherry roll (desktop y129) keeps its r24 colour.
+        const panel = new THREE.Mesh(new RoundedBoxGeometry(1.9, .62 - BOOTH_EDGE, .03, 2, .012), boothCream.get(skin));
         panel.name = 'bench_BackPanel';
-        panel.position.set(0, .838, -.146);
-        model.add(panel);
+        panel.position.set(0, .838 - BOOTH_EDGE / 2, -.146);
+        const edge = new THREE.Mesh(new RoundedBoxGeometry(1.9, BOOTH_EDGE, .03, 2, .012), boothCream.get(boothCream));
+        edge.name = 'bench_BackPanelEdge';
+        edge.position.set(0, .838 + .31 - BOOTH_EDGE / 2, -.146);
+        model.add(panel, edge);
       }
     } : null })) return;
   put('crisp', 0, .02, .16, len - .08, .32, .5, set.redDeep);
@@ -320,7 +335,8 @@ export function dinerTable(kit, { x, z, w, d, set = DINER_SET, top = set.top, h 
   }
   for (const [dx, dz] of condiments) {
     for (const [o, body, cap] of [[-.075, set.ketchup, '#fff6f0'], [.075, set.mustard, set.ketchup]]) {
-      kit.cyl(x + dx + o, h + .18, z + dz, .1, .22, .1, body);
+      // r25 (measured diner only): condimentGain lifts the bottles above 1.0 in the instance colour.
+      kit.cyl(x + dx + o, h + .18, z + dz, .1, .22, .1, set.condimentGain ? new THREE.Color(body).multiplyScalar(set.condimentGain) : body);
       kit.cyl(x + dx + o, h + .315, z + dz, .045, .07, .045, cap);
     }
   }
@@ -784,7 +800,7 @@ export function buildDinerRear({ bays, x0, x1, z1, backZ, measured = false }) {
     // In this room the survey locates the upholstered crest, not the plinth.
     // All dimensions below are world units (the campaign set is scaled as one group).
     const S=1.22, seats=new THREE.Group(), fk=partKit();
-    const table=(x,z,w,d)=>dinerTable(fk,{x:x/S,z:z/S,w:w/S,d:d/S,h:1.16/S-.056,
+    const table=(x,z,w,d)=>dinerTable(fk,{x:x/S,z:z/S,w:w/S,d:d/S,h:1.16/S-.056,set:MEASURED_TABLE_SET,
       condiments:[[.06,-.18]],napkins:[[-.23,.19]]});
     const back=(x,z,axis,face,len)=>bench(fk,{x:x/S+(axis==='z'?face*.25:0),
       z:z/S+(axis==='x'?face*.25:0),axis,face,len:len/S,backH:1.66/(S*1.347)*1.42-.5,paleBolster:true});

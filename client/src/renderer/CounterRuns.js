@@ -6,6 +6,9 @@ import { shade } from './RenderUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const key = (x, y) => x + ',' + y;
+// r26 measured night Sushi: linear gain on the front run's honey boards.
+const NIGHT_FRONT_GAIN = new THREE.Color(3.6, 4.2, 3.1);  // r27: up from (3.0, 3.4, 3.0)
+const NIGHT_FRONT_BEVEL = .005;
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const pickGeometry = new THREE.BoxGeometry(1, 0.89, 1);
 const pickMaterial = new THREE.MeshBasicMaterial({ visible: false });
@@ -356,7 +359,15 @@ function buildRun(cells, theme, lift) {
     const supportTop=measuredSushi?S:S+.036;
     courses(false,Z0+.02,Z1-NOSE-.02,l+1,-1,1+leftWing-RL,supportTop);
     courses(false,Z0+.02,Z1-NOSE-.02,r,1,1+rightWing-RR,supportTop);
+    const frontFrom=deck.length;
     courses(true,l+1-LIP,r+LIP,f,1,1+apron-NOSE,supportTop);
+    // r26 measured night Sushi: the front run (and its nose, below) is paler honey; the night grade's foot wash
+    // otherwise holds it near (208,160,100) against the reference's (247,210,144).
+    const frontLift=measuredSushi && theme.setting==='night_market' ? c=>new THREE.Color(c).multiply(NIGHT_FRONT_GAIN) : c=>c;  // a Color, not a hex string: no clamp at 1
+    // r28 measured night Sushi: the front run's boards are flat (no rounded edges or crowned faces, whose shading
+    // held the reference's evenly lit counter about 18 levels short), as well as paler.
+    const nightFront=measuredSushi && theme.setting==='night_market';
+    for(let k=frontFrom;k<deck.length;k++) { deck[k].color=frontLift(deck[k].color); if(nightFront) Object.assign(deck[k],{bevel:NIGHT_FRONT_BEVEL,crown:0}); }
     courses(true,l+1-LIP,r+LIP,b+1,-1,1+pass-.27,S+.05);
     // Raised orange-brown lip framing the cooks' floor.
     for(const [x0,x1] of [[l+1-LIP,l+1],[r,r+LIP]]) plank(x0,x1,b+1-LIP,f+LIP,S+.07,.22,lipWood,{bevel:.03,crown:.2});
@@ -372,7 +383,7 @@ function buildRun(cells, theme, lift) {
       sx:b-a,sy:.29,sz:Z1-Z0,color:rail,face:'y'}));
     group.add(timberBoards(rails,{bevel:.065,crown:.35,gap:0,jitter:0,tone:0,castShadow:true}));
     plank(l+1-LIP+.02,r+LIP-.02,Z0,b-.02,S+.115,.30,serveRail,{bevel:.045,crown:.3});
-    plank(X0+RL+.03,X1-RR-.03,Z1-NOSE,Z1,S+.085,.24,tones[2],{bevel:.045,crown:.3});
+    plank(X0+RL+.03,X1-RR-.03,Z1-NOSE,Z1,S+.085,.24,frontLift(tones[2]),{bevel:.045,crown:.3});
     const deckMesh=timberBoards(deck,{bevel:.088,crown:.68,gap:0,jitter:0,tone:.055,ao:.32,aoDepth:.14,rim:.12,castShadow:true});
     deckMesh.name='Plank deck';
     deckMesh.material=deckMesh.material.clone();

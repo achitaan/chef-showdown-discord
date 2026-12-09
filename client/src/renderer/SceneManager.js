@@ -20,6 +20,7 @@ import {
 } from './ChefModels.js';
 import { createCustomerModel, customerTicketHeight, poseCustomerArms, updateCustomerWalk } from './CustomerModels.js';
 import { ParticleSystem } from './Particles.js';
+import { patchWorldGradeTree, updateWorldGrade, worldGradeUniforms } from './WorldGrade.js';
 // Burger Showdown buyers lean in a little over the pass and sway toward their
 // leading side (radians at the hip; feet, roots and queue anchors unchanged).
 const BURGER_LEAN = { pitch: .10, roll: .25 };
@@ -33,6 +34,19 @@ const CAM_ELEVATION = THREE.MathUtils.degToRad(39);
 const FIT_X = 0.96;
 
 const vignetteTextures = new Map();
+// r27 world grade of the measured Burger diner (paintWorldGrade; fitted by r27-work/wgfit.py on card 1). Almost all
+// of it is the two flanks; the rounded rim adds a few per cent in the far corners.
+const BURGER_WORLD_GRADE = { rim: .9, r0: .655, r1: 1.6, p: 8, gam: 4, cy: .4, canopy: 0, t0: 0, t1: 1.1, lower: 0, b0: 0, b1: 1.05, side: 1, s0: .546, s1: .848 };
+// Measured Showdown rooms draw their post-grade sets on this layer, in a second pass (see _setupPostGrade).
+const POST_LAYER = 5;
+// r28: the chef dome's radius in figure units (HumanParts HEAD_R), for the name-tag head boxes.
+const HEAD_R_WORLD = .205;
+// r27b owner decision (council r26 ruling 4): Sunset Grill's figure tilts are constants on every screen, the values the
+// phone reference frame used (both clamps reached at 373x839): chefs lean .30 rad with a 1 + .30 x .37 plane scale,
+// buyers .24.
+const SUNSET_FIGURE_TILT = .30, SUNSET_BUYER_TILT = .24;
+// The Sunset Grill frame its grade and those tilts were fitted to: the 373 x 839 phone reference.
+const SUNSET_FRAME_ASPECT = 373 / 839;
 
 // A pool of light at the pass cuts into the upper shadows. The lower corners
 // pick up the room's floor color independently of the overhead light.
@@ -52,9 +66,9 @@ function paintEveningGrade(ctx, grade) {
       const pool = Math.hypot((u - grade.evening.passX) / .48, (v - grade.evening.passY) / .38);
       const shaded = smoothstep(pool, .25, 1.15);
       const crownAlpha = ceiling * grade.canopy * shaded;
-      const workLights = grade.portraitRails
-        ? .86 * smoothstep(v,.31,.47) * (1-smoothstep(v,.87,.96)) : 0;
-      const edgeAlpha = side * grade.rim * (.75 + .25 * shaded) * (1-workLights);
+      // r27b: Sunset Grill's 'work lights' band over the rails is a constant of its grade (it was portrait-only).
+      const workLights = grade.evening.clearRails ? .86 * smoothstep(v, .31, .47) * (1 - smoothstep(v, .87, .96)) : 0;
+      const edgeAlpha = side * grade.rim * (.75 + .25 * shaded) * (1 - workLights);
       const opacity = 1 - (1 - crownAlpha) * (1 - edgeAlpha) *
         (1 - floor * grade.lower * (grade.evening.market ? side : 1));
       const i = (y * width + x) * 4;
@@ -67,17 +81,43 @@ function paintEveningGrade(ctx, grade) {
   ctx.putImageData(pixels, 0, 0);
 }
 
+// r27 world grade for the measured Burger diner, fitted to the desktop reference (wgfit.py mirrors this formula).
+// x, y run -1..1 across the frozen desktop frame (y down). A rounded-box rim, a roof band, a floor band and the
+// two flanks are combined as independent layers; each layer's colour is weighted by its own alpha.
+function paintWorldGrade(ctx, grade) {
+  const { smoothstep } = THREE.MathUtils, g = grade.world;
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const edge = rgb(grade.edge), foot = rgb(grade.foot), roof = rgb(grade.roof);
+  const { width, height } = ctx.canvas, pixels = ctx.createImageData(width, height);
+  for (let j = 0; j < height; j++) {
+    const y = ((j + .5) / height - .5) * 2;
+    for (let i = 0; i < width; i++) {
+      const x = ((i + .5) / width - .5) * 2;
+      const d = Math.pow(Math.pow(Math.abs(x), g.p) + Math.pow(Math.abs(y - g.cy) / (1 - Math.sign(y - g.cy) * g.cy), g.p), 1 / g.p);
+      const aR = g.rim * Math.pow(smoothstep(d, g.r0, g.r1), g.gam);
+      const aT = g.canopy * smoothstep(-y, g.t0, g.t1);
+      const aB = g.lower * smoothstep(y, g.b0, g.b1);
+      const aS = g.side * smoothstep(Math.abs(x), g.s0, g.s1);
+      const a = 1 - (1 - aR) * (1 - aT) * (1 - aB) * (1 - aS), sum = aR + aT + aB + aS, k = (j * width + i) * 4;
+      for (let c = 0; c < 3; c++) pixels.data[k + c] = sum > 0 ? ((aR + aS) * edge[c] + aT * roof[c] + aB * foot[c]) / sum : edge[c];
+      pixels.data[k + 3] = 255 * a;
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+}
+
 function createVignetteTexture(grade) {
   const { edge, roof, foot, rim, canopy, lower } = grade;
-  const key = [edge, roof, foot, rim, canopy, lower, grade.side, grade.reach, grade.evening?.passX, grade.evening?.passY,grade.portraitRails,grade.clear,grade.dayWindows].join('/');
+  const key = [edge, roof, foot, rim, canopy, lower, grade.side, grade.reach, grade.evening?.passX, grade.evening?.passY,grade.clear,grade.dayWindows,JSON.stringify(grade.world ?? null)].join('/');
   if (vignetteTextures.has(key)) return vignetteTextures.get(key);
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
-  if (grade.evening) paintEveningGrade(ctx, grade);
+  if (grade.world) paintWorldGrade(ctx, grade);
+  else if (grade.evening) paintEveningGrade(ctx, grade);
   else paintDayGrade(ctx, grade);
-  if(grade.dayWindows){
+  if(grade.dayWindows && !grade.world){
     // Do not lay the purple roof shadow over the actual daylight source.
     // The corners, pass and foreground keep their existing exposure.
     ctx.globalCompositeOperation='destination-out';
@@ -206,6 +246,7 @@ export class SceneManager {
     for (const light of this.passLights) light.distance = 8;
     this.shopLight = new THREE.PointLight();
 
+    this.figureAxis = new THREE.Vector3();
     this.vignette = this._createVignette();
     this.camera.add(this.vignette);
     // Level lights (all ordinary THREE lights): a wide warm lamp hanging over the kitchen and
@@ -431,6 +472,8 @@ export class SceneManager {
     this.fillLight.intensity = (theme.compactService ? 1.18 : .55) * (grade.evening?.fill ?? grade.fill ?? 1);
     this.fillLight.color.set(theme.setting==='night_market'?'#cbd8e8':theme.compactService?'#d8efff':'#dbeaff');
     this.grade = brightDiner && theme.compactService && !theme.setting ? {...grade,dayWindows:true} : grade;
+    // r27: the measured Burger diner's world grade, fitted to the desktop reference (card 1 centre and edge bands).
+    if (mapKey === 'sd_burger') this.grade = { ...this.grade, world: BURGER_WORLD_GRADE };
     this._sizeVignette();
     this.renderer.toneMappingExposure = grade.exposure;
     this.hemiLight.intensity = (grade.evening?.ambient ?? (brightDiner ? 1.77 : bamboo ? 1.08 : 1.60)) * (grade.dim ?? 1);
@@ -494,7 +537,6 @@ export class SceneManager {
     this.compact = Boolean(theme.compactService);
     this.sunset = theme.setting === 'sunset_grill';
     this.sushiStall = bamboo && this.compact;
-    this.figureAxis ??= new THREE.Vector3();
     this.renderer.domElement.toggleAttribute('data-long-counter', this.compact && !isVersus);
     this.counterLift = SERVICE_COUNTER_LIFT;
 
@@ -583,6 +625,59 @@ export class SceneManager {
         this.measuredPickRoots = this.pickMeshes.filter(root=>root.userData.measuredSupport);
       }
     }
+    this._setupPostGrade(mapKey === 'sd_burger' || mapKey === 'sd_sushi');
+    // r27: the same rooms take the grade in world space (WorldGrade.js) instead of from the screen quad.
+    // r27b: Sunset Grill takes the world grade too (it has no post-grade sets), so its band is the same on every screen.
+    this.worldGrade = this.postGrade || this.sunset;
+    this.vignette.visible = !this.worldGrade;
+    this.gradeCam = null;
+    if (this.worldGrade) {
+      // The sky gap over the walls takes the grade too: a far backdrop in the background colour (the same Color
+      // object, so round moods still reach it). It replaces the quad's draw call.
+      this.backdrop ??= new THREE.Mesh(new THREE.SphereGeometry(45, 24, 12),
+        new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false }));
+      this.backdrop.material.color = this.scene.background;
+      this.backdrop.renderOrder = -1000;
+      this.backdrop.position.set(width / 2, 0, height / 2);
+      this.worldGroup.add(this.backdrop);
+    }
+  }
+
+  // r25/r26 post-grade sets (measured Showdown rooms only). The screen grade (vignette, renderOrder 999) washes the
+  // far booth panels, table burgers and rice so far that their reference colours are out of reach. Objects flagged
+  // userData.postGrade go on POST_LAYER and are drawn in a second pass after the grade: opaque, lit and depth-tested
+  // against the first pass. They are the same objects with the same materials on every screen. The chefs' glass domes
+  // write depth in the first pass (see _markChefPostGrade) and the FX (particles, station glow and fire) draw in the
+  // second pass, so both stay over those sets. Other rooms: one pass.
+  _setupPostGrade(on) {
+    this.postGrade = on;
+    this.particles.fxLayer = on ? POST_LAYER : null;
+    this.postGlow = []; this.postLightRef = 0;
+    if (!on) return;
+    this.scene.traverse(o => { if (o.isLight) o.layers.enable(POST_LAYER); });
+    const glow = new Set();
+    this.worldGroup.traverse(o => {
+      if (o.userData.postGrade) o.traverse(p => { p.layers.set(POST_LAYER); if (p.material?.emissive) glow.add(p.material); });
+    });
+    for (const obj of this.stationObjs.values()) for (const fx of [obj.glowMesh, obj.fireGroup]) fx?.traverse(p => p.layers.set(POST_LAYER));
+    // Their self-light is bound to the room's lights: each frame it scales with the lights' total output against the
+    // level they were built under, so a darker time of day or mood dims the post-grade sets along with the room.
+    this.postGlow = [...glow].map(m => [m, m.userData.baseGlow ??= m.emissiveIntensity]);
+    this.postLightRef = this._lightLevel();
+  }
+
+  _lightLevel() {
+    let sum = 0;
+    this.scene.traverse(o => { if (o.isLight && o.visible) sum += o.intensity * (.2126 * o.color.r + .7152 * o.color.g + .0722 * o.color.b); });
+    return sum;
+  }
+
+  _markChefPostGrade(obj) {
+    // The glass dome (the figure's only see-through surface) stays in the room pass, graded as before, but writes
+    // depth there, so no post-grade set or ember copy behind a dome is drawn over it in the second pass: the dome
+    // stays on top of them at no extra draw call. (Name tags ignore depth; nothing later in the room pass sits
+    // behind a dome.)
+    if (this.postGrade) obj.root.traverse(o => { if (o.isMesh && o.material?.isShaderMaterial && o.material.transparent) o.material.depthWrite = true; });
   }
 
   _createVignette() {
@@ -603,12 +698,55 @@ export class SceneManager {
   _sizeVignette(mesh = this.vignette) {
     if (!mesh) return;
     if (this.grade) {
-      const portraitRails = Boolean(this.grade.evening?.clearRails && this.camera.aspect<.8);
-      mesh.material.map = createVignetteTexture({...this.grade,portraitRails});
+      // r26 device rule: one grade on every screen (the portrait-only 'work lights' clearing is gone).
+      mesh.material.map = createVignetteTexture(this.grade);
     }
     const hgt = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
     mesh.scale.set(hgt * this.camera.aspect * 1.02, hgt * 1.02, 1);
 
+  }
+
+  // Lip landmarks in reference pixels: far width, near width, far y, near y, frame height (see _positionCamera).
+  _landmarks(portraitSun) {
+    return portraitSun ? [220,266,399,722,839] :
+      this.sushiStall ? (this.grade.evening ? [165.84,209.13,147,304,339] : [183.86,232.54,182,353,395]) :
+      [251,320.84,242,495,559];
+  }
+
+  // Solves the lens that puts the worktop's inner lip on the landmark rows, for a frame H px high.
+  _landmarkLens(state, landmark, H, scale, focus, cx) {
+    const w = state.width || (state.isVersus ? 23 : 11);
+    const h = state.height || 7;
+    // Reserve only the clearance needed by the bottom versus controls.
+    // Apply a uniform image-space reduction about the far lip so the
+    // near/far ratio and the apparent depth/width stay unchanged.
+    // (The co-op landmarks grew about 9% in round 4; versus keeps its earlier on-screen size.)
+    const clearance=state.isVersus?(focus?.84:.88):1;
+    const far=landmark[0]*scale*clearance, near=landmark[1]*scale*clearance;
+    const yFar=(landmark[2]-(state.isVersus?(focus?11:6):0))*scale;
+    const yNear=yFar+(landmark[3]-landmark[2])*scale*clearance;
+    const shift=(H-landmark[4]*scale)*.5;
+    const wy=this.counterLift+.892, wellWidth=(state.isVersus?(w-1)/2:w)-2, depth=h-2;
+    const sin=THREE.MathUtils.clamp(wellWidth/depth*((H/2-yFar-shift)/far-(H/2-yNear-shift)/near),.14,.98);
+    const cos=Math.sqrt(1-sin*sin), range=depth*cos*far/(near-far);
+    const focal=range*near/wellWidth, up=range*(H/2-yNear-shift)/focal;
+    const pos=new THREE.Vector3(cx,wy+range*sin-up*cos,h-1+range*cos+up*sin);
+    return { fov: THREE.MathUtils.radToDeg(2*Math.atan(H/(2*focal))), pos,
+      target: pos.clone().sub(new THREE.Vector3(0,sin,cos).multiplyScalar(range)) };
+  }
+
+  // r27 world grade: the frozen camera is the room's 16:9 desktop camera. It depends on the map and mode only,
+  // never on this screen, so every device looks the grade up through the same camera.
+  _freezeGradeCamera(state) {
+    if (!this.worldGrade) return;
+    // Sunset Grill (co-op) freezes its phone reference frame instead: the only frame its grade and tilts were fitted to.
+    const sunsetFrame = this.sunset && !state.isVersus;
+    const landmark = this._landmarks(sunsetFrame), w = state.width || (state.isVersus ? 23 : 11);
+    const lens = this._landmarkLens(state, landmark, landmark[4], 1, null, w / 2);
+    const cam = this.gradeCam ??= new THREE.PerspectiveCamera();
+    cam.fov = lens.fov; cam.aspect = sunsetFrame ? SUNSET_FRAME_ASPECT : 16 / 9; cam.near = this.camera.near; cam.far = this.camera.far;
+    cam.updateProjectionMatrix();
+    cam.position.copy(lens.pos); cam.lookAt(lens.target); cam.updateMatrixWorld();
   }
 
   /**
@@ -619,6 +757,7 @@ export class SceneManager {
     const w = state.width || (state.isVersus ? 23 : 11);
     const h = state.height || 7;
     const aspect = this.camera.aspect;
+    this._freezeGradeCamera(state);
 
     // On a phone the outside cabinet corners may reach the frame. Every
     // station center still has the rest of its half tile as a touch margin.
@@ -657,28 +796,13 @@ export class SceneManager {
       // Fixed-y least squares in native reference space: fit x=cx+dx*(a+b*y)
       // to four lip corners and three pairs of points along the outer rails.
       // The fitted widths are not measurements of a different sized gameplay well.
-      const landmark=portraitSun ? [220,266,399,722,839] :
-        this.sushiStall ? (this.grade.evening ? [165.84,209.13,147,304,339] : [183.86,232.54,182,353,395]) :
-        [251,320.84,242,495,559];
+      const landmark=this._landmarks(portraitSun);
       const H=window.innerHeight, scale=portraitSun?Math.min(H/839,window.innerWidth/365):H/landmark[4];
-      // Reserve only the clearance needed by the bottom versus controls.
-      // Apply a uniform image-space reduction about the far lip so the
-      // near/far ratio and the apparent depth/width stay unchanged.
-      // (The co-op landmarks grew about 9% in round 4; versus keeps its earlier on-screen size.)
-      const clearance=state.isVersus?(this.focusTeam?.84:.88):1;
-      const far=landmark[0]*scale*clearance, near=landmark[1]*scale*clearance;
-      const yFar=(landmark[2]-(state.isVersus?(this.focusTeam?11:6):0))*scale;
-      const yNear=yFar+(landmark[3]-landmark[2])*scale*clearance;
-      const shift=(H-landmark[4]*scale)*.5;
-      const wy=this.counterLift+.892, wellWidth=(state.isVersus?(w-1)/2:w)-2, depth=h-2;
-      const sin=THREE.MathUtils.clamp(wellWidth/depth*((H/2-yFar-shift)/far-(H/2-yNear-shift)/near),.14,.98);
-      const cos=Math.sqrt(1-sin*sin), range=depth*cos*far/(near-far);
-      const focal=range*near/wellWidth, up=range*(H/2-yNear-shift)/focal;
-      const cx=this.focusTeam?(xMin+xMax)/2:w/2;
-      this.camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(H/(2*focal)));
+      const lens=this._landmarkLens(state, landmark, H, scale, this.focusTeam, this.focusTeam?(xMin+xMax)/2:w/2);
+      this.camera.fov=lens.fov;
       this.camera.updateProjectionMatrix(); this._sizeVignette();
-      this.baseCamPos=new THREE.Vector3(cx,wy+range*sin-up*cos,h-1+range*cos+up*sin);
-      this.baseCamTarget=this.baseCamPos.clone().sub(new THREE.Vector3(0,sin,cos).multiplyScalar(range));
+      this.baseCamPos=lens.pos;
+      this.baseCamTarget=lens.target;
       this.camera.position.copy(this.baseCamPos); this.camera.lookAt(this.baseCamTarget);
       this.camera.updateMatrixWorld();
       return;
@@ -911,12 +1035,13 @@ export class SceneManager {
       let obj = this.chefObjs.get(c.id);
       if (!obj || obj.species !== c.species || obj.hat !== c.hat || obj.apronColor !== c.apronColor || obj.isAI !== Boolean(c.isAI)) {
         if (obj) this.worldGroup.remove(obj.root);
-        obj = createChefModel(c, { isSelf, restaurantId: this.figureRestaurant, compact: this.compact });
+        obj = createChefModel(c, { isSelf, restaurantId: this.figureRestaurant, compact: this.compact, hemEase: chefs.indexOf(c) === 0 });
         if(SHOWDOWN_ROOMS[this.latestState?.mapKey]?.counter)obj.restaurantId=this.latestState.mapKey;
         obj.root.position.set(c.x, 0, c.y);
         obj.root.rotation.y = c.facing || 0;
         this.worldGroup.add(obj.root);
         this.chefObjs.set(c.id, obj);
+        this._markChefPostGrade(obj);
       }
 
       // Live identity updates: PFP arriving/changing after spawn, local-player ring, name tag
@@ -934,13 +1059,12 @@ export class SceneManager {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       obj.root.rotation.y += diff * Math.min(1, dt * 16);
-      // In the steep phone view, tilt the illustrated figure plane about
-      // its planted feet. Turn and gait still animate inside that plane;
-      // the ground ring, movement vector and gameplay coordinates stay flat.
-      const angle=this.sunset?THREE.MathUtils.clamp((.82-this.camera.aspect)*.85,0,.30):0;
-      this.figureAxis.set(Math.cos(obj.root.rotation.y),0,Math.sin(obj.root.rotation.y));
-      obj.figurePlane.quaternion.setFromAxisAngle(this.figureAxis,-angle);
-      obj.figurePlane.scale.setScalar(1+angle*.37);
+      // r27b: Sunset Grill's figure plane leans back about its planted feet by one constant on every screen (turn and
+      // gait still animate inside it; the ground ring, movement and gameplay coordinates stay flat). Other rooms: upright.
+      const angle = this.sunset ? SUNSET_FIGURE_TILT : 0;
+      this.figureAxis.set(Math.cos(obj.root.rotation.y), 0, Math.sin(obj.root.rotation.y));
+      obj.figurePlane.quaternion.setFromAxisAngle(this.figureAxis, -angle);
+      obj.figurePlane.scale.setScalar(1 + angle * .37);
 
       // Sync held items in Left & Right hands
       syncChefHeldMeshes(obj, c.hands || [null, null]);
@@ -1037,37 +1161,51 @@ export class SceneManager {
   }
 
   _placeChefNames() {
-    // Test both sides in screen space. A chef farther up the aisle can
-    // overlap a foreground player's hat even when their floor cells differ.
+    // r28: one rule on every screen, in the LIVE projection. Each chef's obstacles are its body column and its real
+    // head box (the dome and hat as they stand, so Sunset Grill's leaning figures count where they are drawn). Each
+    // name tries both sides at its true anchor and on-screen size; the side with less overlap with the other chefs'
+    // obstacles and the labels already placed (and less spill off the frame) wins.
+    const V = new THREE.Vector3(), W = window.innerWidth;
+    const camRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0), camUp = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    const P = v => this.project(v.x, v.y, v.z);
     const actors = [];
     for (const obj of this.chefObjs.values()) {
       if (!obj.nameTag?.visible) continue;
-      const {x,z}=obj.root.position, scale=obj.bodyGroup.scale.y;
-      const chest=this.project(x,.95*scale,z), head=this.project(x,1.78*scale,z);
-      const foot=this.project(x,0,z), right=this.project(x+1,.95*scale,z);
-      if (!chest || !head || !foot || !right) continue;
-      const pixel=right.x-chest.x, radius=.30*scale*pixel;
-      actors.push({obj,chest,pixel,scale,box:[chest.x-radius,head.y,chest.x+radius,foot.y]});
+      obj.root.updateMatrixWorld(true);
+      const scale = obj.bodyGroup.scale.y, {x, z} = obj.root.position;
+      const chest = P(obj.bodyGroup.localToWorld(V.set(0, .95, 0))), foot = this.project(x, 0, z);
+      const headC = P(obj.portrait.getWorldPosition(V)), r = HEAD_R_WORLD * scale * obj.figurePlane.scale.x;
+      // The dome is a sphere: its outline is r along the camera's own axes; the hat adds .9 r above it.
+      const hw = V.clone(), edge = P(hw.clone().addScaledVector(camRight, r)), top = P(hw.clone().addScaledVector(camUp, 1.9 * r)), low = P(hw.clone().addScaledVector(camUp, -r));
+      if (!chest || !foot || !headC || !edge || !top || !low) continue;
+      const hr = Math.abs(edge.x - headC.x), cr = .30 / HEAD_R_WORLD * hr;
+      const body = [chest.x - cr, Math.min(chest.y, low.y), chest.x + cr, foot.y];
+      const head = [headC.x - hr, top.y, headC.x + hr, low.y];
+      actors.push({ obj, scale, boxes: [body, head] });
     }
-    const labels=[];
+    const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+    const labels = [];
     for (const actor of actors) {
-      const {obj,chest,pixel,scale}=actor, w=obj.nameTag.scale.x*pixel, h=obj.nameTag.scale.y*pixel;
-      const candidates=[1,-1].map(side=>{
-        const x=chest.x+side*.32*scale*pixel-(side<0?w:0);
-        const box=[x,chest.y-h/2,x+w,chest.y+h/2];
-        let score=(Math.max(0,-x)+Math.max(0,x+w-window.innerWidth))*h;
-        for(const other of actors.filter(a=>a!==actor).map(a=>a.box).concat(labels)) {
-          score+=Math.max(0,Math.min(box[2],other[2])-Math.max(box[0],other[0])) *
-            Math.max(0,Math.min(box[3],other[3])-Math.max(box[1],other[1]));
-        }
-        return {box,side,score};
+      const { obj } = actor, tag = obj.nameTag;
+      const candidates = [1, -1].map(side => {
+        // The tag where it would really be drawn: place it, read its world anchor, size it along the camera's axes.
+        updateChefNameTagPosition(obj, side); tag.updateMatrixWorld(true);
+        const c0 = tag.getWorldPosition(new THREE.Vector3()), a = P(c0);
+        const b = P(V.copy(c0).addScaledVector(camRight, tag.scale.x)), c = P(V.copy(c0).addScaledVector(camUp, tag.scale.y));
+        if (!a || !b || !c) return { side, box: [0, 0, 0, 0], score: Infinity };
+        const w = Math.hypot(b.x - a.x, b.y - a.y), h = Math.hypot(c.x - a.x, c.y - a.y), x0 = a.x - tag.center.x * w;
+        const box = [x0, a.y - h / 2, x0 + w, a.y + h / 2];
+        let score = (Math.max(0, -box[0]) + Math.max(0, box[2] - W)) * h;
+        for (const other of actors) if (other !== actor) for (const ob of other.boxes) score += overlap(box, ob);
+        for (const lb of labels) score += overlap(box, lb);
+        return { box, side, score };
       });
-      const best=candidates[0].score<=candidates[1].score?candidates[0]:candidates[1];
-      updateChefNameTagPosition(obj,best.side);
+      const best = candidates[0].score <= candidates[1].score ? candidates[0] : candidates[1];
+      updateChefNameTagPosition(obj, best.side);
       labels.push(best.box);
     }
+    this.nameLayout = labels;  // harness: the chosen label boxes in screen px
   }
-
   _syncQueueVisual(state) {
     while (this.queueLineGroup.children.length > 0) {
       const ch = this.queueLineGroup.children[0];
@@ -1155,10 +1293,9 @@ export class SceneManager {
 
   projectCustomerTicket(cust) {
     const guest = this.customerObjs.get(cust.id);
-    const a=this.sunset?THREE.MathUtils.clamp((.82-this.camera.aspect)*.64,0,.24):0;
+    const a = this.sunset ? SUNSET_BUYER_TILT : 0;  // r27b: the anchor follows the buyer's constant Sunset Grill lean
     const h=customerTicketHeight(cust.vip,this.compact);
-    return this.project(guest?.root.position.x ?? cust.x,h*Math.cos(a),
-      (guest?.root.position.z ?? cust.y)-h*Math.sin(a));
+    return this.project(guest?.root.position.x ?? cust.x,h*Math.cos(a),(guest?.root.position.z ?? cust.y)-h*Math.sin(a));
   }
 
   project(worldX, worldY, worldZ) {
@@ -1230,9 +1367,9 @@ export class SceneManager {
     for (const cObj of this.customerObjs.values()) {
       const cust = cObj.data;
       if (!cust) continue;
-      const tilt=this.sunset?THREE.MathUtils.clamp((.82-this.camera.aspect)*.64,0,.24):0;
-      this.figureAxis.set(Math.cos(cObj.root.rotation.y),0,Math.sin(cObj.root.rotation.y));
-      cObj.body.quaternion.setFromAxisAngle(this.figureAxis,-tilt);
+      const tilt = this.sunset ? SUNSET_BUYER_TILT : 0;  // r27b: constant Sunset Grill lean, every screen
+      this.figureAxis.set(Math.cos(cObj.root.rotation.y), 0, Math.sin(cObj.root.rotation.y));
+      cObj.body.quaternion.setFromAxisAngle(this.figureAxis, -tilt);
       if (updateCustomerWalk(cObj, dt)) continue;
       const ratio = cust.patience / Math.max(1, cust.maxPatience);
       const excited = ratio >= 0.3 && Array.isArray(cust.items) && cust.items.some((it) => it.served);
@@ -1285,6 +1422,26 @@ export class SceneManager {
     this.particles.update(dt);
     this.camera.updateMatrixWorld();
     this._placeChefNames();
-    this.renderer.render(this.scene, this.camera);
+    if (!this.postGrade && !this.worldGrade) { this.renderer.render(this.scene, this.camera); return; }
+    // Measured Showdown rooms: the room and its grade, then the post-grade sets (see _setupPostGrade).
+    const r = this.renderer, cam = this.camera, bg = this.scene.background, autoClear = r.autoClear, shadows = r.shadowMap.autoUpdate;
+    if (this.postLightRef) { const k = this._lightLevel() / this.postLightRef; for (const [m, base] of this.postGlow) m.emissiveIntensity = base * (m.userData.glowCurve ? Math.pow(Math.min(k, 1), m.userData.glowCurve) : k); }
+    if (this.worldGrade && this.gradeCam) {
+      // r27: every material takes the grade (room pass) and the frozen eye for highlights and fog (both passes)
+      // through the frozen camera (WorldGrade.js); the quad stays hidden but keeps its texture, colour and opacity
+      // (round moods still drive those).
+      patchWorldGradeTree(this.scene, this.vignette);
+      updateWorldGrade(cam, this.gradeCam, this.vignette.material);
+      worldGradeUniforms.uWGOn.value = 1; worldGradeUniforms.uWGView.value = 1;
+    }
+    r.render(this.scene, cam);
+    worldGradeUniforms.uWGOn.value = 0;
+    if (!this.postGrade) { worldGradeUniforms.uWGView.value = 0; return; }  // Sunset Grill: one pass
+    // info counts both passes (the first pass resets it after its shadow maps, as a single pass would).
+    r.info.autoReset = false;
+    cam.layers.set(POST_LAYER); this.scene.background = null; r.autoClear = false; r.shadowMap.autoUpdate = false;
+    r.render(this.scene, cam);
+    cam.layers.set(0); this.scene.background = bg; r.autoClear = autoClear; r.shadowMap.autoUpdate = shadows; r.info.autoReset = true;
+    worldGradeUniforms.uWGView.value = 0;
   }
 }
