@@ -81,6 +81,7 @@ export class ProgressStore {
     else throw new Error(`Unknown unlock action: ${action}`);
     return this.save();
   }
+  // guildId null means a session Discord did not vouch for: players still earn their own XP, no server earns any.
   award(guildId,snap,keyFor = chef => chef.id) {
     let total = 0;
     for (const chef of snap.chefs) {
@@ -91,7 +92,7 @@ export class ProgressStore {
       total += xp;
     }
     if (!total) return;
-    this.guilds.set(guildId,(this.guilds.get(guildId) || 0)+total);
+    if (guildId != null) this.guilds.set(guildId,(this.guilds.get(guildId) || 0)+total);
     this.save();
   }
   save() {

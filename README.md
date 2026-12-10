@@ -72,6 +72,7 @@ npm run dev
    npm run build
    npm start
    ```
+   For Server XP, stage unlocks, the Server Pass and per-server weekly boards inside Discord, also set `DISCORD_BOT_TOKEN` (the same application's **Bot → Token**). The server never takes a guild id from the client: it asks Discord which guild the Activity instance is in (`GET /applications/{app id}/activity-instances/{instance id}`, which needs the bot token) and checks that the signed-in player is one of its users. Without the token, or when Discord can't confirm the player, the Activity still plays but without any server's XP, unlocks or admin overrides. Outside Discord (local dev, browser rooms) there are no server features either: rooms use the shared web pass, and there is no development switch that turns guild trust on.
 4. **Expose via HTTPS & Map URLs**:
    - Host the included `Dockerfile` on Railway, Render, Fly.io, or Cloud Run — **or** run a quick Cloudflare Tunnel (`cloudflared tunnel --url http://localhost:3000`).
    - In Discord Developer Portal → **Activities → URL Mappings**, map prefix `/` to your HTTPS domain. Both `/api/*` + `/.proxy/api/*` and `/ws` + `/.proxy/ws` are pre-wired on the server!

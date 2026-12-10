@@ -170,8 +170,9 @@ export class NetworkClient {
       avatarUrl: discordCtx.user.avatarUrl,
       species: discordCtx.species,
       hat: discordCtx.hat,
+      // The server resolves the guild from instanceId through Discord; it never takes a guild id from the client.
       instanceId: discordCtx.instanceId,
-      guildId: discordCtx.guildId,
+      session: discordCtx.session || null,
       guildName: discordCtx.guildName,
     };
     this.send(this.joinRequest);

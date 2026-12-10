@@ -10,6 +10,7 @@ import { LeaderboardStore } from './leaderboard.js';
 import { RoomManager } from './rooms.js';
 import { ProgressStore } from './progression.js';
 import { createAdminRouter } from './admin.js';
+import { createDiscordVerifier } from './discordAuth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../client/dist');
@@ -60,8 +61,16 @@ export function createServer(options = {}) {
   const progress = new ProgressStore(progressionFile);
   const roomManager = new RoomManager(leaderboard,progress);
 
-  const discordClientId = process.env.VITE_DISCORD_CLIENT_ID || '';
-  const discordClientSecret = process.env.DISCORD_CLIENT_SECRET || '';
+  const discordClientId = options.discordClientId ?? (process.env.VITE_DISCORD_CLIENT_ID || '');
+  const discordClientSecret = options.discordClientSecret ?? (process.env.DISCORD_CLIENT_SECRET || '');
+  // Every call to discord.com goes through this, so tests can stand in for Discord without network access.
+  const discordFetch = options.discordFetch || ((...args) => fetch(...args));
+  const discord = createDiscordVerifier({
+    clientId: discordClientId,
+    clientSecret: discordClientSecret,
+    botToken: (options.discordBotToken ?? (process.env.DISCORD_BOT_TOKEN || '')).trim(),
+    fetch: discordFetch,
+  });
 
   // Support both /api/* and /.proxy/api/* so Discord URL Mappings work effortlessly
   const apiRouter = express.Router();
@@ -71,6 +80,8 @@ export function createServer(options = {}) {
       ok: true,
       rooms: roomManager.rooms.size,
       discordConfigured: Boolean(discordClientId && discordClientSecret),
+      // Without the bot token no Activity can prove its guild, so every Discord room runs without server features.
+      discordGuildCheck: discord.canResolveInstances,
     });
   });
 
@@ -93,7 +104,7 @@ export function createServer(options = {}) {
       });
     }
     try {
-      const response = await fetch('https://discord.com/api/oauth2/token', {
+      const response = await discordFetch('https://discord.com/api/oauth2/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
@@ -107,7 +118,9 @@ export function createServer(options = {}) {
       if (!response.ok) {
         return res.status(response.status).json({ error: data.error_description || data.error || 'Discord OAuth failed' });
       }
-      return res.json({ access_token: data.access_token });
+      // The session ticket is how later WebSocket joins prove who they are: Discord names the user here, server-side.
+      const userId = data.access_token ? await discord.userFromAccessToken(data.access_token) : null;
+      return res.json({ access_token: data.access_token, session: userId ? discord.issueSession(userId) : null });
     } catch (err) {
       return res.status(500).json({ error: 'Token exchange error', detail: String(err.message || err) });
     }
@@ -128,8 +141,8 @@ export function createServer(options = {}) {
   });
 
   apiRouter.post('/leaderboard', (req, res) => {
-    // Unverified local submissions remain on the legacy board only.
-    const saved = leaderboard.recordScore({ ...req.body, stageId:null });
+    // Unverified local submissions remain on the legacy board only, and never under a guild's id.
+    const saved = leaderboard.recordScore({ ...req.body, stageId:null, guildId:'global' });
     if (!saved) {
       return res.status(400).json({ error: 'Score must be > 0' });
     }
@@ -230,9 +243,29 @@ export function createServer(options = {}) {
   wss.on('connection', (ws) => {
     const playerId = randomUUID();
     let currentRoom = null;
+    let joinSeq = 0; // a newer join, a leave or a close cancels a join still waiting on Discord
 
     const send = (payload) => {
       if (ws.readyState === 1) ws.send(JSON.stringify(payload));
+    };
+
+    // Player XP is keyed per player. Only a session Discord vouched for may use a discord: key.
+    const playerKeyFor = (msg, discordUserId = null) => {
+      if (discordUserId) return `discord:${discordUserId}`;
+      const key = typeof msg.playerKey === 'string' ? msg.playerKey : '';
+      return key && !key.startsWith('discord:') ? key : playerId;
+    };
+
+    const enterRoom = (room, msg, playerKey) => {
+      if (room !== currentRoom) {
+        const result = room.addMember(ws, { ...msg, id: playerId, playerKey });
+        if (result.error) return send({ type: 'error', message: result.error });
+        currentRoom?.removeMember(playerId);
+        currentRoom = room;
+      }
+      send({ type: 'joined_room', playerId, roomCode: room.code, lobby: room.getLobbyState(playerId) });
+      room.broadcastLobby();
+      if (room.sim) send({ type: 'game_state', state: room.sim.getSnapshot({ consumeEvents: false }) });
     };
 
     send({ type: 'welcome', playerId });
@@ -253,35 +286,39 @@ export function createServer(options = {}) {
       }
 
       if (['create_room', 'join_room', 'join_discord'].includes(msg.type)) {
-        let room;
+        const seq = ++joinSeq;
         if (msg.type === 'join_discord') {
           if (typeof msg.instanceId !== 'string' || !msg.instanceId || msg.instanceId.length > 128) {
             return send({ type: 'error', message: 'Invalid Discord instance ID.' });
           }
-          room = roomManager.getOrCreateDiscordRoom(msg.instanceId, msg.guildId, msg.guildName);
-        } else if (msg.type === 'join_room') {
-          room = roomManager.getRoom(msg.roomCode);
-          if (!room) return send({ type: 'error', message: 'Room not found. Check the room code.' });
-        } else {
-          room = roomManager.createRoom({
-            guildId: msg.guildId || 'global',
-            guildName: msg.guildName || 'Friends Kitchen',
+          // Any guildId the client sends is ignored: the guild is whatever Discord says this instance is in.
+          discord.verifyActivityJoin({ session: msg.session, instanceId: msg.instanceId }).then((who) => {
+            if (seq !== joinSeq || ws.readyState !== 1) return;
+            const room = roomManager.getOrCreateDiscordRoom(msg.instanceId, {
+              verified: who.verified, guildId: who.guildId, guildName: msg.guildName,
+            });
+            enterRoom(room, msg, playerKeyFor(msg, who.userId));
+          }).catch((err) => {
+            console.error('Discord join failed:', err);
+            send({ type: 'error', message: 'Could not join the Discord kitchen.' });
           });
+          return;
         }
-
-        if (room !== currentRoom) {
-          const result = room.addMember(ws, { ...msg, id: playerId });
-          if (result.error) return send({ type: 'error', message: result.error });
-          currentRoom?.removeMember(playerId);
-          currentRoom = room;
+        let room;
+        if (msg.type === 'join_room') {
+          room = roomManager.getRoom(msg.roomCode);
+          // A guild's Activity room is entered only through join_discord, where Discord vouches for the player.
+          if (!room || (room.isDiscord && room.guildId)) return send({ type: 'error', message: 'Room not found. Check the room code.' });
+        } else {
+          // Code rooms are never tied to a guild, whatever the client claims.
+          room = roomManager.createRoom({ guildName: msg.guildName || 'Friends Kitchen' });
         }
-        send({ type: 'joined_room', playerId, roomCode: room.code, lobby: room.getLobbyState(playerId) });
-        room.broadcastLobby();
-        if (room.sim) send({ type: 'game_state', state: room.sim.getSnapshot({ consumeEvents: false }) });
+        enterRoom(room, msg, playerKeyFor(msg));
         return;
       }
 
       if (msg.type === 'leave_room') {
+        joinSeq++;
         if (currentRoom) {
           currentRoom.removeMember(playerId);
           currentRoom = null;
@@ -306,6 +343,7 @@ export function createServer(options = {}) {
     });
 
     ws.on('close', () => {
+      joinSeq++;
       if (currentRoom) {
         currentRoom.removeMember(playerId);
         currentRoom = null;
@@ -321,7 +359,7 @@ export function createServer(options = {}) {
     }
   });
 
-  return { app, server, wss, roomManager, leaderboard };
+  return { app, server, wss, roomManager, leaderboard, discord };
 }
 
 // Run directly when executed as main entry point

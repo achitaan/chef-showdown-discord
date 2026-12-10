@@ -214,8 +214,11 @@ export async function initDiscordContext(onParticipantsChanged = null) {
       hat: saved.hat,
       instanceId: discordSdk.instanceId,
       channelId: discordSdk.channelId,
+      // Display only: the server asks Discord for the instance's guild and ignores any guild id from here.
       guildId: discordSdk.guildId || 'discord_dm',
       guildName,
+      // Server-issued proof of who signed in (from /api/token); sent with instanceId when joining the Activity room.
+      session: typeof tokenData.session === 'string' ? tokenData.session : null,
       participants,
     };
   } catch (err) {

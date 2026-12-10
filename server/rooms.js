@@ -31,7 +31,9 @@ export class Room {
   constructor(code, { isDiscord = false, guildId = null, guildName = null, leaderboard = null, progress = new ProgressStore(null) } = {}) {
     this.code = code;
     this.isDiscord = isDiscord;
-    this.guildId = guildId || 'global';
+    // Web rooms share the 'global' pass. A Discord room's guild comes only from Discord (server/discordAuth.js);
+    // null means no guild: no server XP, no unlocks beyond the free ladder, no admin overrides.
+    this.guildId = isDiscord ? (guildId || null) : (guildId || 'global');
     this.guildName = guildName || (isDiscord ? 'Discord Server' : 'Web Kitchen');
     this.leaderboard = leaderboard;
     this.progress = progress;
@@ -455,14 +457,16 @@ export class RoomManager {
     return room;
   }
 
-  getOrCreateDiscordRoom(instanceId, guildId, guildName) {
-    const key = `DC_${instanceId}`;
+  // `verified` and `guildId` come from Discord, never from the client. Sessions Discord did not vouch for get
+  // their own no-guild room for the instance, so they can neither join nor feed a verified guild's room.
+  getOrCreateDiscordRoom(instanceId, { verified = false, guildId = null, guildName = null } = {}) {
+    const key = `${verified ? 'DC' : 'DCU'}_${instanceId}`;
     let room = this.rooms.get(key);
     if (!room) {
       room = this.createRoom({
         forcedCode: key,
         isDiscord: true,
-        guildId,
+        guildId: verified ? guildId : null,
         guildName,
       });
     }
