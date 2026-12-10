@@ -1,5 +1,5 @@
-import '@fontsource/bungee';
 import '@fontsource/lilita-one';
+import '../styles/lobby-home.css';
 import { CHEF_SPECIES, CHEF_HATS, GAME_MODES } from '@shared/constants.js';
 import { RESTAURANT_LIST, RESTAURANTS, ITEMS } from '@shared/recipes.js';
 import {
@@ -82,11 +82,14 @@ function getSpeciesFaceSvg(sp) {
 const LEVELS_PER_PAGE = 6;
 
 const TIER_STYLES = {
-  tour: { label: 'NORMAL', color: '#e6007a', border: '#ff2b95' },
-  pro: { label: 'PRO', color: '#7c3aed', border: '#9b6bff' },
-  master: { label: 'MASTER', color: '#00a3b4', border: '#2de2e6' },
-  festival: { label: 'CHILL', color: '#00b4c6', border: '#5cf1ff' },
+  tour: { label: 'NORMAL', color: '#dc0063' },
+  pro: { label: 'PRO', color: '#8a3ed6' },
+  master: { label: 'MASTER', color: '#00939b' },
+  festival: { label: 'CHILL', color: '#00a3ad' },
 };
+
+// Band colour under each stage tile (the original keeps every band magenta; Pro and Chill get a hint of their own colour)
+const DIFF_BAND = { normal: '#dc0063', pro: '#b0105e', chill: '#00939b', versus: '#dc0063' };
 
 const SHORT_MODES = {
   showdown_classic: 'Score Attack',
@@ -96,9 +99,10 @@ const SHORT_MODES = {
   versus: 'PvP',
 };
 
-// Compact single-weight glyphs for the top-right utility buttons (white on dark discs)
-const TOP_ICONS = {
-  recipes: '<path d="M5 5.5C7.5 4.2 10 4.4 12 6c2-1.6 4.5-1.8 7-.5v13c-2.5-1.3-5-1.1-7 .5-2-1.6-4.5-1.8-7-.5z"/><path d="M12 6v13"/>',
+const INK = '#4e1f09';
+
+// Single-weight white glyphs for the round utility buttons
+const ICONS = {
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/>',
   discord: '<path d="M7 7.5c3-1.4 7-1.4 10 0l1.6 7.2c-1.4 1.2-3 1.9-4.6 2.3l-.9-1.6M7 7.5 5.4 14.7c1.4 1.2 3 1.9 4.6 2.3l.9-1.6M8.4 14c2.4 1 4.8 1 7.2 0"/><circle cx="9.6" cy="11.4" r=".9" fill="currentColor"/><circle cx="14.4" cy="11.4" r=".9" fill="currentColor"/>',
   music: '<path d="M9 17V6l10-2v11"/><circle cx="6.5" cy="17" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>',
@@ -106,21 +110,66 @@ const TOP_ICONS = {
   sfx: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   sfxOff: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
   crew: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.6-3.2 2.6-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M15.5 14.2c2.6-.3 4.4 1.3 5 4.3"/>',
-  unlocks: '<path d="M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.3 6.7 19.1l1-5.8-4.2-4.1 5.9-.9z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  back: '<path d="M14.5 5 7.5 12l7 7"/>',
+  prev: '<path d="M14.5 5 7.5 12l7 7"/>',
+  next: '<path d="M9.5 5l7 7-7 7"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  copy: '<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+  swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  pan: '<path d="M3 11h12a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M15 12.5h6"/><path d="M7 8c0-1.5 1-1.5 1-3M10.5 8c0-1.5 1-1.5 1-3"/>',
+  crown: '<path d="M4 17 3 7l5 4 4-6 4 6 5-4-1 10z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  bolt: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
 };
 
-const STANDBY_CHEF_SVG = `<svg class="standby-chef-svg" viewBox="0 0 112 224" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="M46 37c-10-4-12-16-2-20 4-9 17-12 25-6 9-4 21 3 21 13 0 8-7 13-15 15l-2 9c10 7 15 19 14 31-1 9-5 17-11 22 10 8 15 21 17 37 1 11 4 21 5 28 1 6-3 10-8 10l-7-4-2 27 5 9c2 4 0 9-6 9H64c-4 0-6-3-6-7l2-11-3-18-8 19 2 10c1 4-2 7-7 7H29c-6 0-8-4-6-8l7-9 1-27-8 4c-5 0-9-4-8-10 2-15 6-34 11-48 4-11 10-19 17-24-7-6-11-15-11-26 0-12 6-22 14-27z" fill="rgba(22, 6, 16, 0.36)" stroke="rgba(166, 232, 255, 0.72)" stroke-width="2" stroke-dasharray="6 4" stroke-linejoin="round"/><path d="M57 109v20M47 119h20" fill="none" stroke="rgba(230, 248, 255, 0.9)" stroke-width="4.4" stroke-linecap="round"/></svg>`;
-
-function topIcon(name) {
-  return `<svg class="top-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TOP_ICONS[name]}</svg>`;
+function icon(name, cls = '') {
+  return `<svg class="lh-ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 }
 
-function splitWorldTitle(name) {
-  const words = String(name || 'BURGER DINER').trim().split(/\s+/);
-  if (words.length <= 1) return [words[0] || 'CHEF', 'KITCHEN'];
-  if (words.length === 2) return [words[0], words[1]];
-  return [words.slice(0, -1).join(' '), words[words.length - 1]];
+// Kawaii burger mascot for the logo (same drawing as the results screen wordmark)
+const LOGO_BURGER = `<svg viewBox="0 0 64 66" aria-hidden="true"><path d="M16 30C7 18 23 14 22 4c5 1 9 7 8 12 5-4 6-9 9-14 1 8 14 16 11 27z" fill="#ff7735" stroke="#32101b" stroke-width="3" stroke-linejoin="round"/><path d="M21 28c-2-6 8-9 8-15 3 5 1 9 4 10 3-4 4-8 7-10 5 5 6 11 3 16z" fill="#ffdf55"/><path d="M7 40C7 26 17 20 32 20s25 6 25 20z" fill="#f6a93b" stroke="#32101b" stroke-width="3.5" stroke-linejoin="round"/><path d="m18 27 3 1m11-3h3m10 4 3-1" stroke="#fff3cf" stroke-width="2.5" stroke-linecap="round"/><circle cx="24" cy="33" r="2.4" fill="#32101b"/><circle cx="40" cy="33" r="2.4" fill="#32101b"/><path d="M27 35q5 5 10 0" fill="none" stroke="#32101b" stroke-width="2" stroke-linecap="round"/><path d="M6 43q4-4 9 0t9 0 9 0 9 0 9 0 7 0v3H6z" fill="#75ce4d" stroke="#32101b" stroke-width="2.5"/><rect x="7" y="46" width="50" height="8" rx="4" fill="#83502d" stroke="#32101b" stroke-width="3"/><path d="M9 54h46v3q0 7-9 7H18q-9 0-9-7z" fill="#f6a93b" stroke="#32101b" stroke-width="3.5"/></svg>`;
+
+// Gold "#1" cup for the Score Attack cover
+const TROPHY_SVG = `<svg viewBox="0 0 120 132" aria-hidden="true">
+  <path d="M30 28H13c0 20 9 31 23 33M90 28h17c0 20-9 31-23 33" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>
+  <path d="M28 12h64v34c0 24-14 40-32 40S28 70 28 46z" fill="#f7b52c" stroke="${INK}" stroke-width="6.5" stroke-linejoin="round"/>
+  <path d="M38 20c-2 16 0 30 9 40" fill="none" stroke="#fff1b8" stroke-width="6" stroke-linecap="round"/>
+  <path d="M51 86h18v15H51z" fill="#de8a22" stroke="${INK}" stroke-width="6.5" stroke-linejoin="round"/>
+  <path d="M32 124c0-13 12-22 28-22s28 9 28 22z" fill="#f7b52c" stroke="${INK}" stroke-width="6.5" stroke-linejoin="round"/>
+  <path d="M55 33h6v26M50 40h16M50 50h16" fill="none" stroke="#c9741c" stroke-width="5" stroke-linecap="round"/>
+  <path d="M100 6l2.6 6.4L109 15l-6.4 2.6L100 24l-2.6-6.4L91 15l6.4-2.6z" fill="#fff"/>
+  <path d="M16 76l1.8 4.2L22 82l-4.2 1.8L16 88l-1.8-4.2L10 82l4.2-1.8z" fill="#fff"/>
+</svg>`;
+
+// Padlock for locked stage tiles (gold or silver body)
+function padlockSvg(track) {
+  const body = track === 'gold' ? '#ffc93a' : '#d5dae3';
+  const shine = track === 'gold' ? '#fff0a8' : '#ffffff';
+  return `<svg viewBox="0 0 48 56" aria-hidden="true">
+    <path d="M13 24v-7a11 11 0 0 1 22 0v7" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/>
+    <path d="M13 24v-7a11 11 0 0 1 22 0v7" fill="none" stroke="${body}" stroke-width="4" stroke-linecap="round"/>
+    <rect x="5" y="23" width="38" height="30" rx="8" fill="${body}" stroke="${INK}" stroke-width="4.5"/>
+    <path d="M11 30v14" stroke="${shine}" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="24" cy="36" r="4.5" fill="${INK}"/><path d="M24 38v8" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+  </svg>`;
+}
+
+// "Your friends will appear here": 30% black chef silhouette, white outline, big plus
+const INVITE_SILHOUETTE = `<svg class="lh-silhouette" viewBox="0 0 112 232" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="M48 36c-9-3-11-15-2-19 4-9 16-12 24-6 9-4 20 3 20 13 0 8-7 13-14 15l-2 9c10 7 14 18 13 30-1 9-5 17-10 22 9 7 14 19 16 34l3 27c1 6-3 10-8 10l-7-3-3 30 6 10c2 4 0 8-6 8H63c-5 0-7-3-6-7l2-10-4-23-7 23 2 10c1 4-2 7-7 7H29c-6 0-8-4-6-8l7-10 2-30-7 3c-5 0-8-4-7-10 2-15 5-32 10-45 4-11 9-19 16-24-7-6-11-15-11-26 0-11 6-21 15-26z" fill="rgba(0,0,0,0.3)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M56 104v28M42 118h28" fill="none" stroke="#581400" stroke-width="9" stroke-linecap="round" transform="translate(1.2 1.6)" opacity=".6"/><path d="M56 104v28M42 118h28" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg>`;
+
+const EMBERS = [
+  [31, 74, 5, 0.6, 0.0], [38, 63, 3, 0.5, 1.6], [46, 81, 4, 0.55, 2.8], [52, 69, 6, 0.6, 0.6],
+  [58, 58, 3, 0.45, 3.4], [63, 77, 5, 0.6, 1.2], [70, 66, 4, 0.5, 2.2], [76, 84, 6, 0.55, 0.3],
+  [83, 71, 3, 0.42, 3.9], [24, 86, 4, 0.5, 2.5], [90, 61, 4, 0.4, 1.8],
+];
+
+// Sunday 00:00 UTC weekly reset (same rule as server/leaderboard.js weeklyStart)
+function boardResetLabel(now = new Date()) {
+  const days = 7 - now.getUTCDay();
+  return days >= 7 ? 'BOARD RESETS SUNDAY' : days === 1 ? 'BOARD RESETS TOMORROW' : `BOARD RESETS IN ${days} DAYS`;
 }
 
 export class LobbyUI {
@@ -132,6 +181,8 @@ export class LobbyUI {
     this.joinCodeDraft = '';
     this.activeModal = null; // null | 'leaderboard' | 'recipes' | 'discord_guide' | 'unlocks'
     this.drawer = null; // null | 'chef' | 'crew'
+    // Stage select step, like the original "PICK A STAGE" screen: null | { kind: 'showdown', mode } | { kind: 'overcooked' }
+    this.picker = null;
     this.lbFilter = { restaurantId: 'all', mode: 'all', tab: 'chefs' };
     this.lbData = { entries: [], topServers: [] };
     this.lbPage = 0;
@@ -144,18 +195,27 @@ export class LobbyUI {
     this.levelPage = 0;
     this.lastShowdownMode = 'showdown_classic';
     this.lastOvercookedMode = 'coop_rush';
-    // Allows browsing locked Showdown sub-modes (e.g. Versus at 0 XP) without sending an invalid setting to the server
-    this.browseShowdownMode = null;
     this.lastCtx = null;
+    this._introPending = true; // play the entrance once per visit, not on every state update
+    this._pickerIntro = false;
+    this._lastPickKey = null;
+    this._pickAnimKey = null;
 
     this.stage3D = new LobbyStage3D();
     this.stage3D.onPilotsReady = () => {
       if (this.visible) this._rerender();
     };
+
+    document.addEventListener('keydown', (e) => {
+      if (!this.visible || e.key !== 'Escape' || this.activeModal) return;
+      if (this.drawer) { this.drawer = null; this._rerender(); }
+      else if (this.picker) { this.picker = null; this._rerender(); }
+    });
   }
 
   show() {
     this.visible = true;
+    this._introPending = true;
     this.root.style.display = 'flex';
     const host = this.root.querySelector('.chefs-3d-host');
     if (host) this.stage3D.mount(host);
@@ -165,6 +225,7 @@ export class LobbyUI {
     this.visible = false;
     this.root.style.display = 'none';
     this.drawer = null;
+    this.picker = null;
     this.stage3D.pause();
     this.closeModal();
   }
@@ -195,48 +256,44 @@ export class LobbyUI {
     const inRoom = Boolean(lobby);
     const isHost = !inRoom || lobby.hostId === ctx.myPlayerId;
     const settings = inRoom ? lobby.settings : localSettings;
+    const needsJoin = Boolean(discord.isDiscord && !inRoom);
 
     const pass = resolveServerPass(ctx);
     const player = resolvePlayerProgress(ctx);
     const unlockedIds = [...pass.track.free, ...pass.track.gold];
 
-    // Section: Chef Showdown (showdown_classic / versus_shared) vs Overcooked (coop_rush / endless / versus)
     const settingsIsShowdown = isShowdownMode(settings.mode);
-    if (!settingsIsShowdown) this.browseShowdownMode = null;
-    const inShowdown = settingsIsShowdown;
-    const displayMode = inShowdown ? (this.browseShowdownMode || settings.mode) : settings.mode;
-    if (inShowdown) this.lastShowdownMode = settings.mode;
+    if (settingsIsShowdown) this.lastShowdownMode = settings.mode;
     else this.lastOvercookedMode = settings.mode;
 
-    // Showdown stage selection (6 Score Attack or 4 Versus)
-    const showdownStages = inShowdown ? getShowdownStagesForMode(displayMode) : [];
-    const activeStage = inShowdown
-      ? (showdownStages.find((s) => s.id === settings.stageId)
-        || showdownStages.find((s) => isStageUnlocked(s.id, pass.xp, pass))
-        || showdownStages[0])
-      : null;
+    // Picker state can never outlive the join step
+    if (needsJoin) this.picker = null;
+    const picker = this.picker;
+    const pickerShowdown = picker?.kind === 'showdown';
+    const pickerOvercooked = picker?.kind === 'overcooked';
+
+    // The mode whose stages are on screen: the host browses freely; guests follow the host's settings
+    const showdownViewMode = pickerShowdown
+      ? (isHost ? picker.mode : (settingsIsShowdown ? settings.mode : picker.mode))
+      : (settingsIsShowdown ? settings.mode : this.lastShowdownMode);
+    const showdownStages = getShowdownStagesForMode(showdownViewMode);
+    const activeStage = showdownStages.find((s) => s.id === settings.stageId)
+      || showdownStages.find((s) => isStageUnlocked(s.id, pass.xp, pass))
+      || showdownStages[0];
     const activeStageUnlocked = activeStage ? isStageUnlocked(activeStage.id, pass.xp, pass) : false;
     const activeKitchen = activeStage ? getKitchenInfo(activeStage.kitchen) : null;
     const activeDiff = activeStage ? (DIFFICULTY_STYLES[activeStage.difficulty] || DIFFICULTY_STYLES.normal) : null;
+    const homeStage = settingsIsShowdown ? (getShowdownStage(settings.stageId) || activeStage) : null;
 
-    // Overcooked campaign level selection (122 levels)
-    const activeLevel = !inShowdown ? (getLevelById(settings.levelId) || LEVELS[0]) : null;
-    const activeRest = !inShowdown ? (RESTAURANTS[activeLevel?.restaurantId] || RESTAURANTS.burger_diner) : null;
-    const activeWorld = !inShowdown ? (WORLDS.find((w) => w.id === activeLevel?.restaurantId) || WORLDS[0]) : null;
+    // Overcooked campaign level selection (120+ levels)
+    const activeLevel = getLevelById(settings.levelId) || LEVELS[0];
+    const activeRest = RESTAURANTS[activeLevel?.restaurantId] || RESTAURANTS.burger_diner;
+    const activeWorld = WORLDS.find((w) => w.id === activeLevel?.restaurantId) || WORLDS[0];
     const activeWorldLevels = activeWorld ? getLevelsByWorld(activeWorld.id) : [];
     const stageInWorld = activeWorld ? Math.max(1, activeWorldLevels.findIndex((l) => l.id === activeLevel?.id) + 1) : 1;
-    const stageCode = inShowdown
-      ? (activeDiff?.label || 'NORMAL')
-      : `#${activeWorld?.index || 1}-${stageInWorld}`;
+    const overcookedMode = settingsIsShowdown ? this.lastOvercookedMode : settings.mode;
 
-    const [leftLine1, leftLine2] = splitWorldTitle(
-      inShowdown
-        ? (activeKitchen?.name || 'Burger Diner')
-        : (activeRest?.name || activeWorld?.name || 'Burger Diner')
-    );
-
-    // Overcooked pagination
-    const visibleLevels = !inShowdown ? getLevelsByFilter({
+    const visibleLevels = pickerOvercooked ? getLevelsByFilter({
       worldId: this.worldFilter,
       tier: this.tierFilter,
       search: this.levelSearch,
@@ -253,31 +310,30 @@ export class LobbyUI {
     const curUsername = localProfile.username || discord?.user?.username || null;
     const curSpeciesObj = CHEF_SPECIES.find((s) => s.id === curSpecies) || CHEF_SPECIES[0];
     const curApron = myMember?.apronColor || '#e6493a';
-    const isVersus = displayMode === 'versus' || displayMode === 'versus_shared';
-    const teamColor = (m) => (m.team === 'blue' && isVersus ? '#2d8cf0' : m.team === 'red' && isVersus ? '#e6493a' : m.apronColor);
+    const settingsVersus = settings.mode === 'versus' || settings.mode === 'versus_shared';
+    const teamColor = (m) => (m.team === 'blue' && settingsVersus ? '#2d8cf0' : m.team === 'red' && settingsVersus ? '#e6493a' : m.apronColor);
+    const hostName = inRoom ? (lobby.members.find((m) => m.id === lobby.hostId)?.name || 'host') : 'host';
 
     const teammate = inRoom ? lobby.members.find((m) => m.id !== ctx.myPlayerId && m.role === 'chef') : null;
-    const isRival = Boolean(isVersus && teammate && myMember && teammate.team !== myMember.team);
-    // Chef Showdown never has an AI sous-chef or AI standby slot
-    const aiStandby = !inShowdown && !teammate && !isVersus && !settings.aiHelper;
-    const previewRestId = inShowdown
-      ? (activeStage?.restaurantId || 'burger_diner')
+    const isRival = Boolean(settingsVersus && teammate && myMember && teammate.team !== myMember.team);
+    // Chef Showdown never has an AI sous-chef
+    const aiStandby = !settingsIsShowdown && !teammate && !settingsVersus && !settings.aiHelper;
+    const previewRestId = settingsIsShowdown
+      ? (homeStage?.restaurantId || 'burger_diner')
       : (activeLevel?.restaurantId || 'burger_diner');
 
-    const chefSpecs = [
-      {
-        name: curName,
-        species: curSpecies,
-        hat: curHat,
-        apronColor: curApron,
-        avatarUrl: curAvatar,
-        isAI: false,
-        isRival: false,
-        pose: 'home_local',
-        restaurantId: previewRestId,
-        muted: false,
-      },
-    ];
+    const chefSpecs = [{
+      name: curName,
+      species: curSpecies,
+      hat: curHat,
+      apronColor: curApron,
+      avatarUrl: curAvatar,
+      isAI: false,
+      isRival: false,
+      pose: 'home_local',
+      restaurantId: previewRestId,
+      muted: false,
+    }];
     if (teammate) {
       chefSpecs.push({
         name: teammate.name,
@@ -291,7 +347,7 @@ export class LobbyUI {
         restaurantId: previewRestId,
         muted: false,
       });
-    } else if (!inShowdown && !aiStandby) {
+    } else if (!settingsIsShowdown && !aiStandby) {
       chefSpecs.push({
         name: 'Sous-Chef',
         species: 'cat',
@@ -299,482 +355,532 @@ export class LobbyUI {
         apronColor: '#2d8cf0',
         avatarUrl: null,
         isAI: true,
-        isRival: isVersus,
-        pose: isVersus ? 'home_rival' : 'home_ai_active',
+        isRival: settingsVersus,
+        pose: settingsVersus ? 'home_rival' : 'home_ai_active',
         restaurantId: previewRestId,
         muted: false,
       });
     }
 
-    const medallion = (cls = '') => `
-      <span class="dc-medallion ${cls}">
+    const pfp = (cls = '') => `
+      <span class="lh-pfp ${cls}">
         ${curAvatar
-          ? `<img class="dc-avatar" src="${esc(curAvatar)}" alt="" referrerpolicy="no-referrer" />`
-          : `<span class="dc-avatar fallback">${getSpeciesFaceSvg(curSpeciesObj)}</span>`}
-        <span class="dc-gloss" aria-hidden="true"></span>
+          ? `<img src="${esc(curAvatar)}" alt="" referrerpolicy="no-referrer" />`
+          : `<span class="lh-pfp-face">${getSpeciesFaceSvg(curSpeciesObj)}</span>`}
       </span>`;
 
-    const isUntimed = displayMode === 'showdown_classic' || displayMode === 'endless';
-    const fixedSeconds = GAME_MODES[displayMode]?.fixedDuration ? GAME_MODES[displayMode].defaultDuration : 0;
+    // ---------- START BUTTON (inside the stage select step) ----------
+    const pickerMode = pickerShowdown ? showdownViewMode : settings.mode;
+    const isUntimed = pickerMode === 'showdown_classic' || pickerMode === 'endless';
+    const fixedSeconds = GAME_MODES[pickerMode]?.fixedDuration ? GAME_MODES[pickerMode].defaultDuration : 0;
     const durLabel = fixedSeconds
       ? `${Math.floor(fixedSeconds / 60)}:${String(fixedSeconds % 60).padStart(2, '0')}`
       : isUntimed
-      ? '<svg viewBox="0 0 38 20" width="28" height="15" aria-label="Endless" style="display:block"><path d="M10.5 4.2C6.8 4.2 4 6.7 4 10s2.8 5.8 6.5 5.8c4.6 0 7.2-5.8 8.5-5.8s3.9-5.8 8.5-5.8c3.7 0 6.5 2.5 6.5 5.8s-2.8 5.8-6.5 5.8c-4.6 0-7.2-5.8-8.5-5.8s-3.9-5.8-8.5-5.8z" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-      : settings.duration === 90 ? '1:30' : settings.duration === 150 ? '2:30' : '3:00';
+        ? '<svg viewBox="0 0 38 20" aria-label="Endless" class="lh-inf"><path d="M10.5 4.2C6.8 4.2 4 6.7 4 10s2.8 5.8 6.5 5.8c4.6 0 7.2-5.8 8.5-5.8s3.9-5.8 8.5-5.8c3.7 0 6.5 2.5 6.5 5.8s-2.8 5.8-6.5 5.8c-4.6 0-7.2-5.8-8.5-5.8s-3.9-5.8-8.5-5.8z" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        : settings.duration === 90 ? '1:30' : settings.duration === 150 ? '2:30' : '3:00';
+    const durTitle = fixedSeconds
+      ? `Fixed ${fixedSeconds}-second match`
+      : pickerMode === 'showdown_classic' ? 'Endless escalating rounds (3 lives)'
+        : pickerMode === 'endless' ? 'Endless wave shift'
+          : 'Click to cycle shift time (1:30 / 2:30 / 3:00)';
+    const durDisabled = !isHost || isUntimed || fixedSeconds || pickerShowdown;
 
-    const lockedCta = inShowdown && activeStage && !activeStageUnlocked;
-    const startText = discord.isDiscord && !inRoom
-      ? (connected ? 'JOIN ACTIVITY KITCHEN' : 'CONNECTING…')
-      : !isHost
-        ? `WAITING FOR ${esc((lobby.members.find((m) => m.id === lobby.hostId)?.name || 'HOST').toUpperCase())}…`
-        : lockedCta
-          ? (activeStage.mode === 'versus_shared' && !isStageUnlocked('vs_burger', pass.xp, pass)
-            ? '🔒 PLAY SCORE ATTACK'
-            : `🔒 ${activeStage.unlock.xp.toLocaleString()} XP`)
-          : inShowdown
-            ? `${inRoom ? 'START' : 'PLAY'} ${esc((activeKitchen?.name || 'STAGE').toUpperCase())}`
-            : `${inRoom ? 'START' : 'PLAY'} LV ${activeLevel?.number || 1}`;
+    // A host switch that is still on its way to the server (rooms only)
+    const pendingSwitch = isHost && inRoom && (
+      (pickerShowdown && settings.mode !== showdownViewMode && showdownStages.some((s) => isStageUnlocked(s.id, pass.xp, pass)))
+      || (pickerOvercooked && settingsIsShowdown)
+    );
+    const lockedCta = pickerShowdown && activeStage && !activeStageUnlocked;
+    const versusUnlocked = getShowdownStagesForMode('versus_shared').some((s) => isStageUnlocked(s.id, pass.xp, pass));
+    let startText;
+    if (inRoom && !isHost) startText = `Waiting for ${esc(hostName)}…`;
+    else if (pendingSwitch) startText = 'Getting ready…';
+    else if (lockedCta) {
+      startText = activeStage.mode === 'versus_shared' && !versusUnlocked
+        ? `${icon('lock')} Play Score Attack first`
+        : `${icon('lock')} ${activeStage.unlock.xp.toLocaleString()} XP`;
+    } else if (pickerShowdown) startText = `${inRoom ? 'Start' : 'Play'} ${esc(activeKitchen?.name || 'stage')}`;
+    else startText = `${inRoom ? 'Start' : 'Play'} LV ${activeLevel?.number || 1}`;
+    const startDisabled = (inRoom && !isHost) || lockedCta || pendingSwitch;
 
-    const startAction = discord.isDiscord && !inRoom ? 'join-activity' : 'start-game';
-    const startDisabled = (discord.isDiscord && !inRoom && !connected) || (inRoom && !isHost) || lockedCta;
+    // ---------- HOME: TOP LEFT PLAYER BADGE ----------
+    const xpPct = Math.max(0, Math.min(100, (player.xpIntoLevel / player.xpPerLevel) * 100));
+    const playerHtml = `
+      <button class="lh-player" data-action="open-chef" title="${esc(`${curName} · Level ${player.level} (${player.xp} XP) · Customize chef`)}">
+        <span class="lh-pfp-wrap">
+          ${pfp()}
+          <span class="lh-lvl" aria-label="Level ${player.level}"><i>Level</i><b>${player.level}</b></span>
+        </span>
+        <span class="lh-player-meta">
+          <span class="lh-player-name">${esc(curName)}</span>
+          ${curUsername ? `<span class="lh-player-handle">@${esc(curUsername)}</span>` : ''}
+          <span class="lh-xpbar" role="progressbar" aria-label="Player XP" aria-valuenow="${Math.round(xpPct)}" aria-valuemax="100">
+            <i style="width:${xpPct.toFixed(1)}%"></i>
+            <span>${player.xpIntoLevel} / ${player.xpPerLevel} XP</span>
+          </span>
+        </span>
+      </button>`;
 
-    // Server Unlocks home card data
+    // ---------- HOME: TOP RIGHT SERVER UNLOCKS ----------
     const nextFree = getNextTrackReward(pass.xp, 'free');
     const nextGold = getNextTrackReward(pass.xp, 'gold');
     const prog = getNextMilestoneProgress(pass);
-    const unlockedPreview = unlockedIds.slice(-4).map(describeReward);
-
-    const homeUnlocksHtml = inShowdown ? `
-      <aside class="home-unlocks-area" aria-label="Server Unlocks">
-        <div class="hu-card">
-          <div class="hu-head">
-            <span class="hu-title">SERVER UNLOCKS</span>
-            <span class="hu-xp-pill" title="Current Server XP">${pass.xp.toLocaleString()} XP</span>
-            <button class="hu-view-btn" data-action="open-unlocks">View</button>
+    const guildName = (inRoom ? lobby.guildName : null) || (discord.isDiscord ? discord.guildName : null) || 'This server';
+    const unlocksHtml = `
+      <aside class="lh-unlocks" aria-label="Server Unlocks">
+        <div class="lh-unlocks-title">
+          <span class="lh-guild-ic">${getFoodIconSvg('classic_burger')}</span>
+          <span class="lh-unlocks-name"><b>SERVER UNLOCKS</b><small>${esc(guildName)}</small></span>
+        </div>
+        <div class="lh-unlocks-tiles">
+          <div class="lh-ut free" title="${esc(nextFree ? `Free at ${nextFree.xp.toLocaleString()} XP: ${nextFree.name}` : 'All Free rewards unlocked!')}">
+            <span class="lh-ut-art">${nextFree ? nextFree.iconSvg : getFoodIconSvg('classic_burger')}</span>
+            <span class="lh-ut-name">${esc(nextFree ? nextFree.shortName : 'All done!')}</span>
+            <span class="lh-ut-label">FREE</span>
           </div>
-          <div class="hu-body">
-            <div class="hu-tiles">
-              <div class="hu-tile free" title="${esc(nextFree ? `Free at ${nextFree.xp.toLocaleString()} XP: ${nextFree.name}` : 'All Free rewards unlocked!')}">
-                <span class="hu-tile-ic">${nextFree ? nextFree.iconSvg : getFoodIconSvg('classic_burger')}</span>
-                <span class="hu-tile-meta">
-                  <span class="hu-tile-tag">FREE</span>
-                  <span class="hu-tile-name">${esc(nextFree ? nextFree.shortName : 'All Done!')}</span>
-                </span>
-              </div>
-              <div class="hu-tile gold" title="${esc(nextGold ? `Gold (earned at ${nextGold.xp.toLocaleString()} XP): ${nextGold.name}` : 'All Gold rewards unlocked!')}">
-                <span class="hu-tile-ic">${nextGold ? nextGold.iconSvg : getFoodIconSvg('maple_waffle')}</span>
-                <span class="hu-tile-meta">
-                  <span class="hu-tile-tag">GOLD</span>
-                  <span class="hu-tile-name">${esc(nextGold ? nextGold.shortName : 'All Done!')}</span>
-                </span>
-              </div>
-            </div>
-            <div class="hu-foot">
-              <div class="hu-bar" role="progressbar" aria-label="Server XP to next unlock" aria-valuenow="${Math.round(prog.pct)}" aria-valuemax="100">
-                <i style="width:${prog.pct.toFixed(1)}%"></i>
-                <span>${pass.next ? `${pass.next.xpToGo.toLocaleString()} XP to go` : `Maxed (${pass.xp.toLocaleString()} XP)`}</span>
-              </div>
-              <div class="hu-unlocked-row" title="Unlocked stages &amp; skins (${unlockedIds.length} of ${TOTAL_PASS_REWARDS})">
-                <span class="hu-unlocked-cnt">${unlockedIds.length}/${TOTAL_PASS_REWARDS}</span>
-                <span class="hu-unlocked-dots">
-                  ${unlockedPreview.map((item) => `<span class="hu-mini-ic" title="${esc(item.name)}">${item.iconSvg}</span>`).join('')}
-                </span>
-              </div>
-            </div>
+          <div class="lh-ut gold" title="${esc(nextGold ? `Gold (earned at ${nextGold.xp.toLocaleString()} XP): ${nextGold.name}` : 'All Gold rewards unlocked!')}">
+            <span class="lh-ut-art">${nextGold ? nextGold.iconSvg : getFoodIconSvg('maple_waffle')}</span>
+            <span class="lh-ut-name">${esc(nextGold ? nextGold.shortName : 'All done!')}</span>
+            <span class="lh-ut-label">GOLD</span>
           </div>
         </div>
-      </aside>
-    ` : '';
-
-    // ---------- DRAWER MODAL (CHEF OR CREW) ----------
-    let drawerHtml = '';
-    if (this.drawer === 'chef') {
-      drawerHtml = `
-        <div class="stage-drawer-backdrop" data-close-drawer="1">
-          <div class="stage-drawer-card">
-            <div class="modal-head">
-              <h2>👨‍🍳 Customize Chef</h2>
-              <button class="round-btn coral mini" data-close-drawer="1" aria-label="Close">✕</button>
-            </div>
-            <div class="discord-profile-card ${discord.isDiscord ? 'connected' : ''}">
-              <div class="dc-avatar-wrap">
-                ${medallion('lg')}
-                ${curAvatar ? `<span class="dc-species-badge" title="${esc(curSpeciesObj.name)}">${getSpeciesFaceSvg(curSpeciesObj)}</span>` : ''}
-              </div>
-              <div class="dc-profile-meta">
-                <div class="dc-profile-handle">
-                  <span class="dc-lv-tag">LV ${player.level} · ${player.xp} XP</span>
-                  ${discord.isDiscord
-                    ? `<span class="dc-tag">DISCORD</span> ${curUsername ? `@${esc(curUsername)}` : esc(discord.guildName)}`
-                    : `${curUsername ? `@${esc(curUsername)} • ` : ''}${esc(curSpeciesObj.name)}`}
-                </div>
-                <input id="chef-name-input" class="text-input" maxlength="22" value="${esc(curName)}" placeholder="Chef display name" aria-label="Chef display name" />
-              </div>
-            </div>
-            <div class="picker-block">
-              <div class="picker-label">Chef badge</div>
-              <div class="species-grid">
-                ${CHEF_SPECIES.map((sp) => `
-                  <button class="species-btn ${curSpecies === sp.id ? 'active' : ''}" data-species="${sp.id}" title="${esc(sp.name)}">
-                    ${getSpeciesFaceSvg(sp)}
-                    <span class="species-name">${esc(sp.name.split(' ')[0])}</span>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-            <div class="picker-block">
-              <div class="picker-label">Chef hat</div>
-              <div class="hat-row">
-                ${CHEF_HATS.map((h) => `
-                  <button class="hat-btn ${curHat === h.id ? 'active' : ''}" data-hat="${h.id}">${esc(h.short || h.name)}</button>
-                `).join('')}
-              </div>
-            </div>
-          </div>
+        <div class="lh-sbar" role="progressbar" aria-label="Server XP to next unlock" aria-valuenow="${Math.round(prog.pct)}" aria-valuemax="100" title="${pass.xp.toLocaleString()} Server XP">
+          <i style="width:${prog.pct.toFixed(1)}%"></i>
+          <span>${pass.next ? `${pass.next.xpToGo.toLocaleString()} XP to go` : 'Everything unlocked!'}</span>
         </div>
-      `;
-    } else if (this.drawer === 'crew') {
-      drawerHtml = `
-        <div class="stage-drawer-backdrop" data-close-drawer="1">
-          <div class="stage-drawer-card">
-            <div class="modal-head">
-              <h2>${inRoom ? (lobby.isDiscord ? '🎧 Discord Voice Crew' : '👥 Kitchen Room') : '👥 Play With Friends'}</h2>
-              <button class="round-btn coral mini" data-close-drawer="1" aria-label="Close">✕</button>
-            </div>
-            ${inRoom && lobby.isDiscord ? `<button class="pill-btn teal wide sm" data-action="invite-activity">📨 Invite Discord Friends</button>` : ''}
-            ${inRoom && !lobby.isDiscord ? `
-              <div class="room-code-pill">
-                <span>ROOM CODE <strong>${esc(lobby.roomCode)}</strong></span>
-                <button class="mini-copy" data-action="copy-invite" title="Copy Invite Link">📋 Copy Invite</button>
-              </div>
-            ` : ''}
-            ${!inRoom && discord.isDiscord ? `
-              <button class="pill-btn teal wide" data-action="join-activity" ${connected ? '' : 'disabled'}>
-                ${connected ? 'Join this Activity kitchen' : 'Connecting to the kitchen…'}
-              </button>
-            ` : !inRoom ? `
-              <div class="room-actions-box">
-                <button class="pill-btn teal wide" data-action="create-room" ${!connected ? 'disabled' : ''}>➕ Create Friends Room</button>
-                <div class="join-row">
-                  <input id="join-code-input" class="text-input code-input" maxlength="6" placeholder="ROOM CODE" value="${esc(this.joinCodeDraft)}" />
-                  <button class="pill-btn gold" data-action="join-room" ${!connected ? 'disabled' : ''}>Join</button>
-                </div>
-              </div>
-              <p class="helper-note">Play instant <strong>Solo</strong> right from the stage picker, or create a room and share the code (up to 8 chefs + 7 spectators).</p>
-            ` : `
-              <div class="roster-list">
-                ${lobby.members.map((m) => `
-                  <div class="roster-item ${m.id === ctx.myPlayerId ? 'is-me' : ''}" title="${esc(m.name)}${m.role === 'spectator' ? ' (watching)' : ''}">
-                    ${m.avatarUrl
-                      ? `<img class="roster-avatar" src="${esc(m.avatarUrl)}" alt="" referrerpolicy="no-referrer" style="border-color:${teamColor(m)}" />`
-                      : `<span class="apron-dot" style="background:${teamColor(m)}"></span>`}
-                    <span class="roster-name">${m.id === lobby.hostId ? '👑 ' : ''}${esc(m.name)}</span>
-                    ${isVersus && m.role === 'chef' ? `<span class="team-chip ${m.team}">${m.team === 'red' ? 'CHILI' : 'BERRY'}</span>` : ''}
-                    <span class="role-chip ${m.role}">${m.role === 'spectator' ? '👀' : '👨‍🍳'}</span>
-                  </div>
-                `).join('')}
-              </div>
-              <div class="squad-controls">
-                ${isVersus && myMember?.role === 'chef' ? `
-                  <button class="pill-btn teal sm" data-action="switch-team">🔄 Team ${myMember.team === 'red' ? 'Chili' : 'Berry'}</button>
-                ` : ''}
-                <button class="pill-btn teal sm" data-action="toggle-role">
-                  ${myMember?.role === 'spectator' ? '👨‍🍳 Join Kitchen' : '👀 Spectate'}
-                </button>
-                ${!lobby.isDiscord ? `<button class="pill-btn coral sm" data-action="leave-room">Leave</button>` : ''}
-              </div>
-            `}
-          </div>
+        <div class="lh-unlocks-foot">
+          <span class="lh-unlocks-count" title="Unlocked stages and skins">${icon('bolt')}${pass.xp.toLocaleString()} XP<span class="lh-uc-n">&nbsp;· ${unlockedIds.length}/${TOTAL_PASS_REWARDS}</span></span>
+          <button class="lh-btn teal xs" data-action="open-unlocks">View</button>
         </div>
-      `;
-    }
+      </aside>`;
 
-    // ---------- SHOWDOWN VS OVERCOOKED STAGE CARDS ----------
-    let dockHtml = '';
-    if (inShowdown) {
-      const cols = showdownStages.length === 4 ? 4 : 6;
-      dockHtml = `
-        <footer class="stage-cards-dock sd-dock">
-          <div class="stage-cards-row sd-cards-row ${cols === 4 ? 'cols-4' : 'cols-6'}">
-            ${showdownStages.map((st) => {
-              const kitchen = getKitchenInfo(st.kitchen);
-              const diff = DIFFICULTY_STYLES[st.difficulty] || DIFFICULTY_STYLES.normal;
-              const vis = getStageVisual(st.id);
-              const unlocked = isStageUnlocked(st.id, pass.xp, pass);
-              const byOverride = unlocked && !isStageUnlocked(st.id, pass.xp);
-              const xpToGo = Math.max(0, st.unlock.xp - pass.xp);
-              const isSelected = unlocked && activeStage?.id === st.id;
-              const thumbUrl = this.stage3D.getStageThumb(vis.thumbTheme, vis.mainDish, { sideId: vis.sideDish, variant: vis.variant });
-              const emblemUrl = this.stage3D.getFoodSprite(vis.emblem, vis.thumbTheme, 96);
-              const trackTag = st.unlock.track === 'gold' ? 'GOLD' : 'FREE';
-              const lockSub = st.id === 'vs_burger' && pass.xp < st.unlock.xp
-                ? 'Play 1 Score Attack'
-                : `${xpToGo.toLocaleString()} to go`;
-              const tip = unlocked
-                ? `${kitchen.name} · ${diff.label} (${byOverride ? 'Unlocked by Ice Cream' : 'Unlocked'})`
-                : st.id === 'vs_burger'
-                  ? `${kitchen.name} · ${diff.label} — Play a Score Attack to unlock Versus (${st.unlock.xp} Server XP)`
-                  : `${kitchen.name} · ${diff.label} — Locked: ${st.unlock.xp.toLocaleString()} Server XP (${xpToGo.toLocaleString()} XP to go)`;
-              return `
-                <button class="stage-card sd-card ${isSelected ? 'active' : ''} ${unlocked ? 'unlocked' : 'locked'} diff-${st.difficulty}"
-                  data-stage="${st.id}"
-                  data-locked="${unlocked ? '0' : '1'}"
-                  aria-disabled="${unlocked && isHost ? 'false' : 'true'}"
-                  title="${esc(tip)}"
-                  style="--card-col:${diff.color};--card-hi:${diff.border}"
-                  ${!isHost && unlocked ? 'disabled' : ''}>
-                  <span class="sc-art">
-                    <img class="sc-3d-thumb" src="${thumbUrl}" alt="" draggable="false" />
-                    <span class="sd-track-pill ${st.unlock.track}">${trackTag}</span>
-                    ${unlocked
-                      ? `<span class="sd-state-pill open">✓ OPEN</span>`
-                      : `<span class="sd-lock-veil">
-                          <span class="sd-lock-ic">${topIcon('lock')}</span>
-                          <span class="sd-lock-xp">${st.unlock.xp.toLocaleString()} XP</span>
-                          <span class="sd-lock-left">${esc(lockSub)}</span>
-                        </span>`}
-                    ${byOverride ? `<span class="sd-override-hint">Unlocked by Ice Cream</span>` : ''}
-                  </span>
-                  <span class="sc-tier-strip">
-                    <span class="sc-tier-lbl">${esc(diff.label)}</span>
-                    <span class="sc-world-badge"><img src="${emblemUrl}" alt="" draggable="false" /></span>
-                  </span>
-                  <span class="sc-nameplate">
-                    <span class="sc-name-txt">${esc(kitchen.name)}</span>
-                  </span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-        </footer>
-      `;
-    } else {
-      dockHtml = `
-        <footer class="stage-cards-dock">
-          <button class="stage-arrow" data-page="-1" aria-label="Previous stages" ${this.levelPage <= 0 ? 'disabled' : ''}>‹</button>
-          <div class="stage-cards-row">
-            ${pageLevels.length === 0 ? `<div class="stage-empty">No stages match — try clearing filters!</div>` : pageLevels.map((lv, idx) => {
-              const rest = RESTAURANTS[lv.restaurantId] || RESTAURANTS.burger_diner;
-              const world = WORLDS.find((w) => w.id === lv.restaurantId) || WORLDS[0];
-              const progLv = levelProgress[lv.id] || { stars: 0, bestScore: 0 };
-              const isSelected = activeLevel?.id === lv.id;
-              const mod = lv.modifier && lv.modifier !== 'standard' ? getLevelModifier(lv.modifier) : null;
-              const tierStyle = TIER_STYLES[lv.tier] || TIER_STYLES.tour;
-              const menu = lv.menuItems?.length ? lv.menuItems : [world?.icon || 'classic_burger'];
-              const mainDish = menu[(lv.number - 1) % menu.length] || menu[0];
-              const fullMenu = (rest.menu || []).map((m) => m.item);
-              const sidePool = [...new Set([...menu, ...fullMenu])].filter((id) => id !== mainDish);
-              const sideDish = sidePool.length ? sidePool[(lv.number * 7 + idx) % sidePool.length] : null;
-              const thumbUrl = this.stage3D.getStageThumb(lv.restaurantId, mainDish, { sideId: sideDish, variant: lv.number });
-              const emblemUrl = this.stage3D.getFoodSprite(world?.icon || mainDish, lv.restaurantId, 96);
-              const tip = `LV ${lv.number} ${lv.name} • ${rest.name} • ${lv.mapTag}${mod ? ` • ${mod.badge}` : ''}`;
-              return `
-                <button class="stage-card ${isSelected ? 'active' : ''} tier-${lv.tier}" data-level="${lv.id}" title="${esc(tip)}" style="--card-col:${tierStyle.color};--card-hi:${tierStyle.border}" ${!isHost ? 'disabled' : ''}>
-                  <span class="sc-art">
-                    <img class="sc-3d-thumb" src="${thumbUrl}" alt="" draggable="false" />
-                    <span class="sc-lv-pill">LV ${lv.number}</span>
-                    <span class="sc-stars ${progLv.stars > 0 ? 'earned' : ''}" aria-label="${progLv.stars} of 3 stars">${'★'.repeat(progLv.stars)}<span class="sc-stars-off">${'★'.repeat(3 - progLv.stars)}</span></span>
-                  </span>
-                  <span class="sc-tier-strip">
-                    <span class="sc-tier-lbl">${esc(mod ? mod.badge : tierStyle.label)}</span>
-                    <span class="sc-world-badge"><img src="${emblemUrl}" alt="" draggable="false" /></span>
-                  </span>
-                  <span class="sc-nameplate">
-                    <span class="sc-name-txt">${esc(lv.name)}</span>
-                  </span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-          <button class="stage-arrow" data-page="1" aria-label="Next stages" ${this.levelPage >= pageCount - 1 ? 'disabled' : ''}>›</button>
-        </footer>
-      `;
-    }
+    // ---------- HOME: GAME MODE PANELS (Score Attack, Versus, Overcooked campaign) ----------
+    const joinLabel = connected ? 'Join' : 'Connecting…';
+    const panelBtn = (variant, openKind, label) => {
+      if (needsJoin) {
+        return `<button class="lh-btn ${variant} lh-panel-btn" data-action="join-activity" ${connected ? '' : 'disabled'}>${joinLabel}</button>`;
+      }
+      return `<button class="lh-btn ${variant} lh-panel-btn" data-open-picker="${openKind}">${isHost ? label : 'View'}</button>`;
+    };
+    const saActive = settings.mode === 'showdown_classic';
+    const vsActive = settings.mode === 'versus_shared';
+    const ocActive = !settingsIsShowdown;
+    const saStage = saActive ? homeStage : getShowdownStage('sa_burger_normal');
+    const vsStage = vsActive ? homeStage : null;
+    // "Burger Diner", "Burger Diner Pro", "Waffle Lodge Chill"
+    const statusStage = (st) => {
+      if (!st) return '';
+      const kitchen = getKitchenInfo(st.kitchen).name;
+      const diff = st.mode === 'versus_shared' || st.difficulty === 'normal' ? '' : ` ${(DIFFICULTY_STYLES[st.difficulty]?.label || '').toLowerCase()}`;
+      return esc(`${kitchen}${diff}`);
+    };
+    const milkshake = this.stage3D.getFoodSprite('berry_milkshake', 'happy_hour', 192);
+    const burger = this.stage3D.getFoodSprite('classic_burger', 'burger_diner', 192);
+    const sushi = this.stage3D.getFoodSprite('salmon_nigiri', 'sushi_street', 192);
+    const fries = this.stage3D.getFoodSprite('crispy_fries', 'burger_diner', 128);
+    const campThumb = this.stage3D.getStageThumb(activeLevel.restaurantId, (activeLevel.menuItems?.[0] || activeWorld?.icon || 'classic_burger'), { variant: activeLevel.number });
+    const myLevelStars = Object.values(levelProgress).reduce((n, p) => n + (p?.stars || 0), 0);
+    const starsTotal = totalStars || myLevelStars;
 
-    const unlockedStageCount = showdownStages.filter((s) => isStageUnlocked(s.id, pass.xp, pass)).length;
-    const versusUnlocked = getShowdownStagesForMode('versus_shared').some((s) => isStageUnlocked(s.id, pass.xp, pass));
-    const versusLockedHint = 'Play a Score Attack to unlock Versus';
-
-    this.root.innerHTML = `
-      <div class="stage-lobby ${inShowdown ? 'section-showdown' : 'section-overcooked'}" data-lobby-section="${inShowdown ? 'showdown' : 'overcooked'}">
-        <header class="stage-top">
-          <div class="stage-top-left">
-            <button class="arcade-chip chef-chip" data-action="open-chef" title="${esc(`${curName} · Level ${player.level} (${player.xp} XP)`)}">
-              ${medallion('xs')}
-              <span class="ac-name">${esc(curName)}</span>
-              <span class="ac-lv" aria-label="Player Level ${player.level}">LV ${player.level}</span>
-            </button>
-            <button class="arcade-chip crew-chip ${inRoom ? 'in-room' : ''}" data-action="open-crew" title="Friends &amp; Discord crew">
-              ${topIcon('crew')}
-              <span class="ac-lbl">${inRoom ? `Crew ${lobby.members.length}` : (discord.isDiscord ? 'Activity' : 'Friends')}</span>
-              <span class="ac-dot ${connected ? 'on' : ''}"></span>
-            </button>
-            ${inShowdown ? `
-              <button class="arcade-chip xp-chip" data-action="open-unlocks" title="Server Unlocks (${pass.xp.toLocaleString()} Server XP)">
-                <span class="xp-spark">⚡</span>
-                <span class="ac-lbl">${pass.xp.toLocaleString()} XP</span>
-              </button>
-            ` : `
-              <span class="arcade-stars" title="Campaign Stars Earned"><span class="as-star">★</span>${totalStars}<span class="as-max">/${MAX_CAMPAIGN_STARS}</span></span>
-            `}
-          </div>
-
-          <div class="pick-banner" aria-label="Pick a stage">
-            <img class="pick-burger" src="${this.stage3D.getFoodSprite('deluxe_burger', 'burger_diner', 176)}" alt="" draggable="false" />
-            <span class="pick-ribbon"><span class="pick-ribbon-txt">PICK A STAGE</span></span>
-          </div>
-
-          <div class="stage-top-right">
-            <button class="top-icon" data-action="open-unlocks" title="Server Unlocks" aria-label="Server Unlocks">${topIcon('unlocks')}</button>
-            <button class="top-icon" data-action="open-recipes" title="${inShowdown ? 'Chef Showdown Rules & Menus' : 'Recipes & Controls'}" aria-label="Help and recipes">${topIcon('recipes')}</button>
-            <button class="top-icon" data-action="open-leaderboard" title="Leaderboards" aria-label="Leaderboard">${topIcon('trophy')}</button>
-            ${!discord.isDiscord ? `<button class="top-icon discord" data-action="open-discord-guide" title="Add to Discord" aria-label="Discord setup">${topIcon('discord')}</button>` : ''}
-            <button class="top-icon ${audio.musicEnabled ? '' : 'muted'}" data-action="toggle-music" title="Toggle Music" aria-label="Music" aria-pressed="${audio.musicEnabled ? 'true' : 'false'}">${topIcon(audio.musicEnabled ? 'music' : 'musicOff')}</button>
-            <button class="top-icon ${audio.sfxEnabled ? '' : 'muted'}" data-action="toggle-sfx" title="Toggle Sound Effects" aria-label="Sound effects" aria-pressed="${audio.sfxEnabled ? 'true' : 'false'}">${topIcon(audio.sfxEnabled ? 'sfx' : 'sfxOff')}</button>
-          </div>
-        </header>
-
-        <section class="stage-hero">
-          <div class="hero-grid ${inShowdown ? 'has-pass' : ''}">
-          <div class="neon-left">
-            <div class="marquee cyan" style="--mq-chars:${Math.max(5, leftLine1.length, leftLine2.length)}">
-              <div class="neon-cyan">${esc(leftLine1.toUpperCase())}</div>
-              <div class="neon-cyan">${esc(leftLine2.toUpperCase())}</div>
+    const modesHtml = `
+      <section class="lh-modes" aria-label="Game modes">
+        <div class="lh-panels">
+          <article class="lh-panel sa ${saActive ? 'is-active' : ''}" data-section="showdown" aria-label="Score Attack">
+            <div class="lh-cover sa">
+              <span class="lh-rays" aria-hidden="true"></span>
+              <span class="lh-trophy">${TROPHY_SVG}</span>
+              <img class="lh-cover-hero" src="${milkshake}" alt="" draggable="false" />
+              <img class="lh-cover-side" src="${fries}" alt="" draggable="false" />
+              <button class="lh-cover-tag" data-action="open-leaderboard" title="Weekly leaderboard (resets Sunday 00:00 UTC)">${boardResetLabel()}</button>
+              <span class="lh-status">
+                <span class="lh-status-txt">${saActive ? `${statusStage(saStage)}` : '6 stages'}</span>
+                <span class="lh-hearts" aria-label="3 lives">${icon('heart')}${icon('heart')}${icon('heart')}</span>
+              </span>
             </div>
-            ${inShowdown && activeStage ? `
-              <div class="neon-sub">
-                <span class="ns-level">${displayMode === 'versus_shared' ? 'VERSUS · 99s SHARED KITCHEN' : `SCORE ATTACK · ${activeDiff.label}`}</span>
-                ${activeStageUnlocked
-                  ? `<span class="neon-goals">${esc(activeStage.menu.map((m) => getShowdownDishLabel(m.item)).slice(0, 4).join(' · '))}</span>`
-                  : `<span class="neon-goals locked-note">🔒 ${activeStage.mode === 'versus_shared' && !versusUnlocked ? `${versusLockedHint} (${activeStage.unlock.xp} XP)` : `Unlocks at ${activeStage.unlock.xp.toLocaleString()} Server XP (${Math.max(0, activeStage.unlock.xp - pass.xp).toLocaleString()} to go)`}</span>`}
-              </div>
-            ` : activeLevel ? `
-              <div class="neon-sub">
-                <span class="ns-level">LV ${activeLevel.number} · ${esc(activeLevel.name)}</span>
-                <span class="neon-goals"><b>★</b>$${activeLevel.starThresholds[0]} <b>★★</b>$${activeLevel.starThresholds[1]} <b>★★★</b>$${activeLevel.starThresholds[2]}</span>
-              </div>
-            ` : ''}
-          </div>
+            <h3 class="lh-banner gold"><span>SCORE ATTACK</span></h3>
+            <p class="lh-panel-copy">Go solo or team up to outscore the weekly leaderboard</p>
+            ${panelBtn('gold', 'showdown_classic', 'Play')}
+          </article>
 
-          ${homeUnlocksHtml}
-
-          <div class="chefs-stage ${aiStandby ? 'has-standby' : ''}">
-            <div class="chefs-3d-host"></div>
-            <div class="chefs-hit-row ${inShowdown && !teammate ? 'single' : ''}">
-              <button type="button" class="chef-hit" data-action="open-chef" title="Click to customize ${esc(curName)}" aria-label="Customize chef"></button>
-              ${inShowdown && !teammate ? '' : `
-                <button type="button" class="chef-hit ${aiStandby ? 'standby-slot' : ''}" data-action="${teammate ? 'open-crew' : (!isVersus && !inShowdown ? 'toggle-ai-quick' : 'open-crew')}" title="${teammate ? esc(teammate.name) : (settings.aiHelper ? 'AI Sous-Chef ON (click to toggle)' : 'AI Sous-Chef OFF (click to enable)')}" aria-label="${aiStandby ? 'Enable AI Sous-Chef' : 'Partner chef'}">
-                  ${aiStandby ? `${STANDBY_CHEF_SVG}<span class="standby-label">AI OFF · +</span>` : ''}
-                </button>
-              `}
+          <article class="lh-panel vs ${vsActive ? 'is-active' : ''} ${versusUnlocked ? '' : 'is-locked'}" data-section="showdown" aria-label="Versus">
+            <div class="lh-cover vs">
+              <span class="lh-split" aria-hidden="true"></span>
+              <img class="lh-vs-left" src="${burger}" alt="" draggable="false" />
+              <img class="lh-vs-right" src="${sushi}" alt="" draggable="false" />
+              <span class="lh-vs-word" aria-hidden="true">VS</span>
+              <span class="lh-status">
+                <span class="lh-status-txt">${vsActive ? `${statusStage(vsStage)} · 99s` : '99s · 4 stages'}</span>
+                ${versusUnlocked ? '' : `<span class="lh-status-lock">${icon('lock')}</span>`}
+              </span>
             </div>
-          </div>
+            <h3 class="lh-banner magenta"><span>VERSUS</span></h3>
+            <p class="lh-panel-copy">${versusUnlocked ? 'Fast head-to-head with friends' : 'Unlocked after first Score Attack'}</p>
+            ${panelBtn('magenta', 'versus_shared', versusUnlocked ? 'Play' : 'Preview')}
+          </article>
+        </div>
 
-          <div class="neon-right">
-            <div class="marquee sunset">
-              <div class="neon-sunset sm">${inShowdown ? 'CHEF' : 'OVER'}</div>
-              <div class="neon-sunset lg">${inShowdown ? 'SHOW DOWN' : 'COOKED'}</div>
-              <div class="neon-sunset code">${esc(stageCode)}</div>
+        <article class="lh-camp ${ocActive ? 'is-active' : ''}" data-section="overcooked" aria-label="Overcooked campaign">
+          <span class="lh-camp-thumb"><img src="${campThumb}" alt="" draggable="false" /></span>
+          <span class="lh-camp-meta">
+            <b>OVERCOOKED</b>
+            <small>${ocActive
+              ? `${esc(SHORT_MODES[overcookedMode] || 'Campaign')} · LV ${activeLevel.number} ${esc(activeLevel.name)}`
+              : `${LEVELS.length}-level campaign`}</small>
+          </span>
+          <span class="lh-camp-stars" title="Campaign stars earned">★ ${starsTotal}<i>/${MAX_CAMPAIGN_STARS}</i></span>
+          ${panelBtn('teal', 'overcooked', 'Play')}
+        </article>
+      </section>`;
+
+    // ---------- HOME: PARTY (invite slot, roster) ----------
+    const inviteAction = inRoom ? (lobby.isDiscord ? 'invite-activity' : 'open-crew') : (needsJoin ? 'join-activity' : 'open-crew');
+    const others = inRoom ? lobby.members.filter((m) => m.id !== ctx.myPlayerId) : [];
+    const partyHtml = `
+      <section class="lh-party" aria-label="Friends">
+        <button class="lh-invite-slot" data-action="${inviteAction}" ${needsJoin && !connected ? 'disabled' : ''} title="Your friends will appear here" aria-label="Invite friends">
+          ${INVITE_SILHOUETTE}
+        </button>
+        <div class="lh-party-dock">
+          <button class="lh-invite-btn" data-action="${inviteAction}" ${needsJoin && !connected ? 'disabled' : ''}><span>${inRoom ? 'Invite Friends' : needsJoin ? 'Join Friends' : 'Play with Friends'}</span></button>
+          <button class="lh-crew-chip ${inRoom ? 'in-room' : ''}" data-action="open-crew" title="Friends &amp; crew">
+            <span class="lh-crew-faces">
+              ${pfp('xs')}
+              ${others.slice(0, 4).map((m) => `<span class="lh-face" style="--ring:${teamColor(m) || '#f3a82a'}">${m.avatarUrl ? `<img src="${esc(m.avatarUrl)}" alt="" referrerpolicy="no-referrer" />` : `<b>${esc((m.name || '?').slice(0, 1).toUpperCase())}</b>`}</span>`).join('')}
+            </span>
+            <span class="lh-crew-lbl">${inRoom ? `Crew ${lobby.members.length}` : (discord.isDiscord ? 'Activity' : 'Solo')}</span>
+            <span class="lh-dot ${connected ? 'on' : ''}" title="${connected ? 'Connected' : 'Offline'}"></span>
+          </button>
+        </div>
+      </section>`;
+
+    // ---------- HOME: UTILITY DOCK ----------
+    const utilityHtml = `
+      <nav class="lh-utility" aria-label="Help and settings">
+        <button class="lh-btn teal" data-action="open-recipes" title="${settingsIsShowdown ? 'Chef Showdown rules & menus' : 'Recipes & controls'}">Help</button>
+        <button class="lh-btn teal round" data-action="open-leaderboard" title="Leaderboards" aria-label="Leaderboards">${icon('trophy')}</button>
+        <button class="lh-btn teal round ${audio.musicEnabled ? '' : 'off'}" data-action="toggle-music" title="Music" aria-label="Music" aria-pressed="${audio.musicEnabled ? 'true' : 'false'}">${icon(audio.musicEnabled ? 'music' : 'musicOff')}</button>
+        <button class="lh-btn teal round ${audio.sfxEnabled ? '' : 'off'}" data-action="toggle-sfx" title="Sound effects" aria-label="Sound effects" aria-pressed="${audio.sfxEnabled ? 'true' : 'false'}">${icon(audio.sfxEnabled ? 'sfx' : 'sfxOff')}</button>
+        ${!discord.isDiscord ? `<button class="lh-btn purple round" data-action="open-discord-guide" title="Add to Discord" aria-label="Discord setup">${icon('discord')}</button>` : ''}
+      </nav>`;
+
+    // ---------- STAGE SELECT STEP ----------
+    let pickerHtml = '';
+    if (pickerShowdown) {
+      const cols = showdownStages.length;
+      const unlockedStageCount = showdownStages.filter((s) => isStageUnlocked(s.id, pass.xp, pass)).length;
+      const pickKey = `${activeStage?.id}`;
+      const tiles = showdownStages.map((st, idx) => {
+        const kitchen = getKitchenInfo(st.kitchen);
+        const diff = DIFFICULTY_STYLES[st.difficulty] || DIFFICULTY_STYLES.normal;
+        const vis = getStageVisual(st.id);
+        const unlocked = isStageUnlocked(st.id, pass.xp, pass);
+        const byOverride = unlocked && !isStageUnlocked(st.id, pass.xp);
+        const xpToGo = Math.max(0, st.unlock.xp - pass.xp);
+        const isSelected = unlocked && activeStage?.id === st.id && settings.stageId === st.id;
+        const thumbUrl = this.stage3D.getStageThumb(vis.thumbTheme, vis.mainDish, { sideId: vis.sideDish, variant: vis.variant });
+        const flairUrl = this.stage3D.getFoodSprite(vis.emblem, vis.thumbTheme, 96);
+        const lockSub = st.id === 'vs_burger' && pass.xp < st.unlock.xp ? 'Play 1 Score Attack' : `${xpToGo.toLocaleString()} to go`;
+        const tip = unlocked
+          ? `${kitchen.name} · ${diff.label} (${byOverride ? 'Unlocked by Ice Cream' : 'Unlocked'})`
+          : st.id === 'vs_burger'
+            ? `${kitchen.name} · ${diff.label}: play a Score Attack to unlock Versus (${st.unlock.xp} Server XP)`
+            : `${kitchen.name} · ${diff.label}: locked until ${st.unlock.xp.toLocaleString()} Server XP (${xpToGo.toLocaleString()} XP to go, ${st.unlock.track === 'gold' ? 'Gold' : 'Free'} track)`;
+        return `
+          <button class="lh-tile ${isSelected ? 'is-selected' : ''} ${isSelected && this._pickAnimKey === pickKey ? 'boing' : ''} ${unlocked ? 'is-open' : 'is-locked'} track-${st.unlock.track}"
+            data-stage="${st.id}" data-locked="${unlocked ? '0' : '1'}"
+            aria-disabled="${unlocked && isHost ? 'false' : 'true'}" aria-pressed="${isSelected}"
+            title="${esc(tip)}" style="--i:${idx};--band:${DIFF_BAND[st.difficulty] || '#dc0063'}"
+            ${!isHost && unlocked ? 'disabled' : ''}>
+            <span class="lh-tile-card">
+              <img class="lh-tile-img" src="${thumbUrl}" alt="" draggable="false" />
+              ${unlocked ? '' : `<span class="lh-tile-veil"><b>${st.unlock.xp.toLocaleString()} XP</b><small>${esc(lockSub)}</small></span>`}
+              <span class="lh-tile-band">${esc(diff.label)}</span>
+            </span>
+            <span class="lh-tile-name"><span>${esc(kitchen.name)}</span></span>
+            <span class="lh-tile-flair"><img src="${flairUrl}" alt="" draggable="false" /></span>
+            ${unlocked ? '' : `<span class="lh-tile-lock ${st.unlock.track}">${padlockSvg(st.unlock.track)}</span>`}
+            ${byOverride ? '<span class="lh-tile-note">Unlocked by Ice Cream</span>' : ''}
+          </button>`;
+      }).join('');
+
+      const infoLine = activeStage
+        ? (activeStageUnlocked
+          ? `<b>${esc(activeKitchen.name)}</b><span>${showdownViewMode === 'versus_shared' ? '99s shared kitchen' : `Score Attack · ${esc(activeDiff.label.toLowerCase())}`}</span><small>${esc(activeStage.menu.map((m) => getShowdownDishLabel(m.item)).slice(0, 5).join(' · '))}</small>`
+          : `<b>${esc(activeKitchen.name)}</b><span>${activeStage.mode === 'versus_shared' && !versusUnlocked ? 'Unlocked after first Score Attack' : `Unlocks at ${activeStage.unlock.xp.toLocaleString()} Server XP`}</span><small>${activeStage.mode === 'versus_shared' && !versusUnlocked ? `${activeStage.unlock.xp} Server XP` : `${Math.max(0, activeStage.unlock.xp - pass.xp).toLocaleString()} XP to go`}</small>`)
+        : '';
+
+      pickerHtml = `
+        <section class="lh-picker ${this._pickerIntro ? 'intro' : ''}" role="dialog" aria-label="Pick a stage">
+          <header class="lh-picker-head">
+            <button class="lh-btn teal round lh-back" data-action="close-picker" aria-label="Back to lobby" title="Back">${icon('back')}</button>
+            <h2 class="lh-title-bar"><img src="${this.stage3D.getFoodSprite('deluxe_burger', 'burger_diner', 128)}" alt="" draggable="false" /><span>PICK A STAGE</span></h2>
+            <div class="lh-seg" role="tablist" aria-label="Chef Showdown mode">
+              <button class="lh-seg-btn ${showdownViewMode === 'showdown_classic' ? 'is-on' : ''}" role="tab" aria-selected="${showdownViewMode === 'showdown_classic'}" data-sd-mode="showdown_classic" title="Endless rounds, 3 lives, 6 original stages" ${!isHost ? 'disabled' : ''}>Score Attack</button>
+              <button class="lh-seg-btn ${showdownViewMode === 'versus_shared' ? 'is-on' : ''} ${versusUnlocked ? '' : 'is-locked'}" role="tab" aria-selected="${showdownViewMode === 'versus_shared'}" data-sd-mode="versus_shared" title="${versusUnlocked ? '99s shared-kitchen team battle, 4 original stages' : 'Unlocked after first Score Attack (5 Server XP)'}" ${!isHost ? 'disabled' : ''}>${versusUnlocked ? '' : icon('lock')}Versus</button>
             </div>
+          </header>
+          <p class="lh-picker-meta">${showdownViewMode === 'versus_shared' && !versusUnlocked
+            ? 'Versus opens after your first Score Attack'
+            : `${unlockedStageCount}/${showdownStages.length} unlocked · ${pass.next ? `${pass.next.xpToGo.toLocaleString()} XP to the next unlock` : 'every stage unlocked'}`}</p>
+          <div class="lh-tiles-wrap">
+            <div class="lh-tiles cols-${cols}">${tiles}</div>
           </div>
-
-          <div class="start-cta-area">
-            <div class="start-ribbon-wrap">
-              <button class="start-ribbon-btn ${!isHost && inRoom ? 'waiting' : ''} ${lockedCta ? 'locked' : ''}" data-action="${startAction}" ${startDisabled ? 'disabled' : ''}>
-                <span class="start-ribbon-txt">${startText}</span>
-              </button>
-              <button class="stopwatch-badge" data-action="cycle-duration" title="${fixedSeconds ? `Fixed ${fixedSeconds}-second match` : displayMode === 'showdown_classic' ? 'Endless escalating rounds (3 Lives)' : displayMode === 'endless' ? 'Endless wave shift' : 'Click to cycle shift time (1:30 / 2:30 / 3:00)'}" ${!isHost || isUntimed || fixedSeconds || inShowdown ? 'disabled' : ''}>
-                <span class="sw-crown" aria-hidden="true"></span>
-                <span class="sw-val">${durLabel}</span>
-              </button>
+          <footer class="lh-picker-foot">
+            <div class="lh-pick-info">${infoLine}</div>
+            <div class="lh-start-wrap">
+              <button class="lh-start ${lockedCta ? 'is-locked' : ''} ${inRoom && !isHost ? 'is-waiting' : ''}" data-action="start-game" ${startDisabled ? 'disabled' : ''}><span>${startText}</span></button>
+              <button class="lh-watch" data-action="cycle-duration" title="${durTitle}" ${durDisabled ? 'disabled' : ''}><span>${durLabel}</span></button>
             </div>
-          </div>
-          </div>
-        </section>
+          </footer>
+        </section>`;
+    } else if (pickerOvercooked) {
+      const tiles = pageLevels.length === 0
+        ? '<div class="lh-tiles-empty">No stages match. Try clearing the filters!</div>'
+        : pageLevels.map((lv, idx) => {
+          const rest = RESTAURANTS[lv.restaurantId] || RESTAURANTS.burger_diner;
+          const world = WORLDS.find((w) => w.id === lv.restaurantId) || WORLDS[0];
+          const progLv = levelProgress[lv.id] || { stars: 0, bestScore: 0 };
+          const isSelected = activeLevel?.id === lv.id && !settingsIsShowdown;
+          const mod = lv.modifier && lv.modifier !== 'standard' ? getLevelModifier(lv.modifier) : null;
+          const tierStyle = TIER_STYLES[lv.tier] || TIER_STYLES.tour;
+          const menu = lv.menuItems?.length ? lv.menuItems : [world?.icon || 'classic_burger'];
+          const mainDish = menu[(lv.number - 1) % menu.length] || menu[0];
+          const fullMenu = (rest.menu || []).map((m) => m.item);
+          const sidePool = [...new Set([...menu, ...fullMenu])].filter((id) => id !== mainDish);
+          const sideDish = sidePool.length ? sidePool[(lv.number * 7 + idx) % sidePool.length] : null;
+          const thumbUrl = this.stage3D.getStageThumb(lv.restaurantId, mainDish, { sideId: sideDish, variant: lv.number });
+          const flairUrl = this.stage3D.getFoodSprite(world?.icon || mainDish, lv.restaurantId, 96);
+          const tip = `LV ${lv.number} ${lv.name} · ${rest.name} · ${lv.mapTag}${mod ? ` · ${mod.badge}` : ''}`;
+          return `
+            <button class="lh-tile is-open ${isSelected ? 'is-selected' : ''} ${isSelected && this._pickAnimKey === lv.id ? 'boing' : ''} tier-${lv.tier}" data-level="${lv.id}" title="${esc(tip)}" style="--i:${idx};--band:${tierStyle.color}" aria-pressed="${isSelected}" ${!isHost ? 'disabled' : ''}>
+              <span class="lh-tile-card">
+                <img class="lh-tile-img" src="${thumbUrl}" alt="" draggable="false" />
+                <span class="lh-tile-lv">LV ${lv.number}</span>
+                <span class="lh-tile-stars ${progLv.stars > 0 ? 'earned' : ''}" aria-label="${progLv.stars} of 3 stars">${'★'.repeat(progLv.stars)}<i>${'★'.repeat(3 - progLv.stars)}</i></span>
+                <span class="lh-tile-band">${esc(mod ? mod.badge : tierStyle.label)}</span>
+              </span>
+              <span class="lh-tile-name"><span>${esc(lv.name)}</span></span>
+              <span class="lh-tile-flair"><img src="${flairUrl}" alt="" draggable="false" /></span>
+            </button>`;
+        }).join('');
 
-        <div class="stage-controls ${inShowdown ? 'sd-controls' : 'oc-controls'}">
-          <div class="sc-sections" role="tablist" aria-label="Game Section">
-            <button class="sc-sec-btn showdown ${inShowdown ? 'active' : ''}" role="tab" aria-selected="${inShowdown}" data-section="showdown" ${!isHost ? 'disabled' : ''}>Chef Showdown</button>
-            <button class="sc-sec-btn overcooked ${!inShowdown ? 'active' : ''}" role="tab" aria-selected="${!inShowdown}" data-section="overcooked" ${!isHost ? 'disabled' : ''}>Overcooked</button>
-          </div>
-
-          <span class="sc-divider" aria-hidden="true"></span>
-
-          ${inShowdown ? `
-            <div class="sc-modes sd-modes" role="tablist" aria-label="Chef Showdown Mode">
-              <button class="sc-mode-btn ${displayMode === 'showdown_classic' ? 'active' : ''}" role="tab" aria-selected="${displayMode === 'showdown_classic'}" data-sd-mode="showdown_classic" title="Endless rounds, 3 lives, 6 original stages" ${!isHost ? 'disabled' : ''}>
-                Score Attack
-              </button>
-              <button class="sc-mode-btn ${displayMode === 'versus_shared' ? 'active' : ''} ${!versusUnlocked ? 'is-locked' : ''}" role="tab" aria-selected="${displayMode === 'versus_shared'}" data-sd-mode="versus_shared" title="${versusUnlocked ? '99s shared-kitchen team battle, 4 original stages' : `${versusLockedHint} (5 Server XP)`}" ${!isHost ? 'disabled' : ''}>
-                ${!versusUnlocked ? `<span class="sc-mode-lock" aria-hidden="true">${topIcon('lock')}</span>` : ''}Versus
-              </button>
-            </div>
-            <div class="sc-sd-meta">
-              ${displayMode === 'versus_shared' && !versusUnlocked ? `
-                <span class="sc-sd-lock-hint">🔒 ${versusLockedHint}</span>
-              ` : `
-                <span class="sc-sd-count">${unlockedStageCount}/${showdownStages.length} Unlocked</span>
-                <span class="sc-sd-note">${pass.next ? `${pass.next.xpToGo.toLocaleString()} XP to next` : 'All unlocked!'}</span>
-              `}
-            </div>
-          ` : `
-            <div class="sc-modes" role="tablist" aria-label="Overcooked Mode">
+      pickerHtml = `
+        <section class="lh-picker oc ${this._pickerIntro ? 'intro' : ''}" role="dialog" aria-label="Pick a level">
+          <header class="lh-picker-head">
+            <button class="lh-btn teal round lh-back" data-action="close-picker" aria-label="Back to lobby" title="Back">${icon('back')}</button>
+            <h2 class="lh-title-bar teal"><img src="${this.stage3D.getFoodSprite(activeWorld?.icon || 'classic_burger', activeLevel.restaurantId, 128)}" alt="" draggable="false" /><span>PICK A LEVEL</span></h2>
+            <div class="lh-seg" role="tablist" aria-label="Overcooked mode">
               ${OVERCOOKED_MODES.map((modeId) => {
                 const gm = GAME_MODES[modeId];
                 if (!gm) return '';
-                return `
-                  <button class="sc-mode-btn ${settings.mode === gm.id ? 'active' : ''}" role="tab" aria-selected="${settings.mode === gm.id}" data-mode="${gm.id}" title="${esc(gm.description)}" ${!isHost ? 'disabled' : ''}>
-                    ${esc(SHORT_MODES[gm.id] || gm.name)}
-                  </button>
-                `;
+                const on = !settingsIsShowdown && settings.mode === gm.id;
+                return `<button class="lh-seg-btn ${on ? 'is-on' : ''}" role="tab" aria-selected="${on}" data-mode="${gm.id}" title="${esc(gm.description)}" ${!isHost ? 'disabled' : ''}>${esc(SHORT_MODES[gm.id] || gm.name)}</button>`;
               }).join('')}
             </div>
-
-            <div class="sc-filters">
-              <select id="world-select" class="sc-select" aria-label="Cuisine world">
-                <option value="all" ${this.worldFilter === 'all' ? 'selected' : ''}>All Worlds (${LEVELS.length})</option>
-                ${WORLDS.map((w) => {
-                  const wl = getLevelsByWorld(w.id);
-                  const ws = wl.reduce((sum, l) => sum + (levelProgress[l.id]?.stars || 0), 0);
-                  return `<option value="${w.id}" ${this.worldFilter === w.id ? 'selected' : ''}>${esc(w.shortName)} ${ws}/${wl.length * 3}★</option>`;
-                }).join('')}
-              </select>
-              <select id="tier-select" class="sc-select" aria-label="Campaign tier">
-                <option value="all" ${this.tierFilter === 'all' ? 'selected' : ''}>All Tiers</option>
-                ${Object.values(LEVEL_TIERS).map((t) => `<option value="${t.id}" ${this.tierFilter === t.id ? 'selected' : ''}>${esc(t.badge)} ${esc(t.range)}</option>`).join('')}
-              </select>
-              <input id="level-search-input" class="sc-search" type="search" maxlength="28" placeholder="Search stages" aria-label="Search stages" value="${esc(this.levelSearch)}" />
+          </header>
+          <div class="lh-filters">
+            <select id="world-select" class="lh-select" aria-label="Cuisine world">
+              <option value="all" ${this.worldFilter === 'all' ? 'selected' : ''}>All worlds (${LEVELS.length})</option>
+              ${WORLDS.map((w) => {
+                const wl = getLevelsByWorld(w.id);
+                const ws = wl.reduce((sum, l) => sum + (levelProgress[l.id]?.stars || 0), 0);
+                return `<option value="${w.id}" ${this.worldFilter === w.id ? 'selected' : ''}>${esc(w.shortName)} ${ws}/${wl.length * 3}★</option>`;
+              }).join('')}
+            </select>
+            <select id="tier-select" class="lh-select" aria-label="Campaign tier">
+              <option value="all" ${this.tierFilter === 'all' ? 'selected' : ''}>All tiers</option>
+              ${Object.values(LEVEL_TIERS).map((t) => `<option value="${t.id}" ${this.tierFilter === t.id ? 'selected' : ''}>${esc(t.badge)} ${esc(t.range)}</option>`).join('')}
+            </select>
+            <input id="level-search-input" class="lh-search" type="search" maxlength="28" placeholder="Search levels" aria-label="Search levels" value="${esc(this.levelSearch)}" />
+            ${settings.mode !== 'versus' ? `
+              <label class="lh-toggle ${!isHost ? 'disabled' : ''}" title="Add an AI Sous-Chef partner">
+                <input type="checkbox" id="ai-helper-toggle" ${settings.aiHelper ? 'checked' : ''} ${!isHost ? 'disabled' : ''} />
+                <span>AI Sous-Chef</span>
+              </label>
+            ` : `
+              <label class="lh-toggle ${!isHost ? 'disabled' : ''}" title="Enable Versus power-ups">
+                <input type="checkbox" id="powerups-toggle" ${settings.enablePowerups ? 'checked' : ''} ${!isHost ? 'disabled' : ''} />
+                <span>Boosts</span>
+              </label>
+            `}
+            <span class="lh-stars-pill" title="Campaign stars earned">★ ${totalStars}<i>/${MAX_CAMPAIGN_STARS}</i></span>
+          </div>
+          <div class="lh-tiles-wrap with-arrows">
+            <button class="lh-btn teal round lh-page" data-page="-1" aria-label="Previous levels" ${this.levelPage <= 0 ? 'disabled' : ''}>${icon('prev')}</button>
+            <div class="lh-tiles cols-6">${tiles}</div>
+            <button class="lh-btn teal round lh-page" data-page="1" aria-label="Next levels" ${this.levelPage >= pageCount - 1 ? 'disabled' : ''}>${icon('next')}</button>
+            <span class="lh-page-ind">${this.levelPage + 1} / ${pageCount}</span>
+          </div>
+          <footer class="lh-picker-foot">
+            <div class="lh-pick-info">
+              <b>LV ${activeLevel.number} · ${esc(activeLevel.name)}</b>
+              <span>${esc(activeRest?.name || '')} · #${activeWorld?.index || 1}-${stageInWorld}</span>
+              <small class="lh-goals"><em>★</em>$${activeLevel.starThresholds[0]} <em>★★</em>$${activeLevel.starThresholds[1]} <em>★★★</em>$${activeLevel.starThresholds[2]}</small>
             </div>
-
-            <div class="sc-extras">
-              ${settings.mode !== 'versus' ? `
-                <label class="sc-toggle ${!isHost ? 'disabled' : ''}" title="Add an AI Sous-Chef partner">
-                  <input type="checkbox" id="ai-helper-toggle" ${settings.aiHelper ? 'checked' : ''} ${!isHost ? 'disabled' : ''} />
-                  <span>AI Chef</span>
-                </label>
-              ` : `
-                <label class="sc-toggle ${!isHost ? 'disabled' : ''}" title="Enable Versus Power-Ups">
-                  <input type="checkbox" id="powerups-toggle" ${settings.enablePowerups ? 'checked' : ''} ${!isHost ? 'disabled' : ''} />
-                  <span>Boosts</span>
-                </label>
-              `}
-              <span class="sc-page-ind">${this.levelPage + 1}/${pageCount}</span>
+            <div class="lh-start-wrap">
+              <button class="lh-start ${inRoom && !isHost ? 'is-waiting' : ''}" data-action="start-game" ${startDisabled ? 'disabled' : ''}><span>${startText}</span></button>
+              <button class="lh-watch" data-action="cycle-duration" title="${durTitle}" ${durDisabled ? 'disabled' : ''}><span>${durLabel}</span></button>
             </div>
-          `}
+          </footer>
+        </section>`;
+    }
+
+    // ---------- DRAWERS (CHEF OR CREW) ----------
+    let drawerHtml = '';
+    if (this.drawer === 'chef') {
+      drawerHtml = `
+        <div class="lh-drawer-backdrop" data-close-drawer="1">
+          <div class="lh-drawer" role="dialog" aria-label="Customize chef">
+            <div class="lh-drawer-head">
+              <h2 class="lh-title-bar sm"><span>MY CHEF</span></h2>
+              <button class="lh-btn magenta round sm" data-close-drawer="1" aria-label="Close">${icon('close')}</button>
+            </div>
+            <div class="lh-profile ${discord.isDiscord ? 'is-discord' : ''}">
+              <span class="lh-pfp-wrap lg">
+                ${pfp('lg')}
+                <span class="lh-lvl"><i>Level</i><b>${player.level}</b></span>
+                ${curAvatar ? `<span class="lh-badge-species" title="${esc(curSpeciesObj.name)}">${getSpeciesFaceSvg(curSpeciesObj)}</span>` : ''}
+              </span>
+              <div class="lh-profile-meta">
+                <div class="lh-profile-handle">
+                  ${discord.isDiscord ? '<span class="lh-tag discord">Discord</span>' : ''}
+                  <span>${curUsername ? `@${esc(curUsername)}` : esc(discord.isDiscord ? discord.guildName : curSpeciesObj.name)}</span>
+                  <span class="lh-tag">${player.xp.toLocaleString()} XP</span>
+                </div>
+                <input id="chef-name-input" class="lh-input" maxlength="22" value="${esc(curName)}" placeholder="Chef display name" aria-label="Chef display name" />
+              </div>
+            </div>
+            <div class="lh-pick-block">
+              <div class="lh-pick-label">Chef badge</div>
+              <div class="lh-species">
+                ${CHEF_SPECIES.map((sp) => `
+                  <button class="lh-species-btn ${curSpecies === sp.id ? 'is-on' : ''}" data-species="${sp.id}" title="${esc(sp.name)}" aria-pressed="${curSpecies === sp.id}">
+                    ${getSpeciesFaceSvg(sp)}
+                    <span>${esc(sp.name.split(' ')[0])}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="lh-pick-block">
+              <div class="lh-pick-label">Chef hat</div>
+              <div class="lh-hats">
+                ${CHEF_HATS.map((h) => `
+                  <button class="lh-hat-btn ${curHat === h.id ? 'is-on' : ''}" data-hat="${h.id}" aria-pressed="${curHat === h.id}">${esc(h.short || h.name)}</button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    } else if (this.drawer === 'crew') {
+      drawerHtml = `
+        <div class="lh-drawer-backdrop" data-close-drawer="1">
+          <div class="lh-drawer" role="dialog" aria-label="Friends">
+            <div class="lh-drawer-head">
+              <h2 class="lh-title-bar sm purple"><span>${inRoom ? (lobby.isDiscord ? 'VOICE CREW' : 'KITCHEN ROOM') : 'PLAY WITH FRIENDS'}</span></h2>
+              <button class="lh-btn magenta round sm" data-close-drawer="1" aria-label="Close">${icon('close')}</button>
+            </div>
+            ${inRoom && lobby.isDiscord ? `<button class="lh-btn purple wide" data-action="invite-activity">Invite Discord Friends</button>` : ''}
+            ${inRoom && !lobby.isDiscord ? `
+              <div class="lh-room-code">
+                <span>ROOM CODE <strong>${esc(lobby.roomCode)}</strong></span>
+                <button class="lh-btn teal sm" data-action="copy-invite" title="Copy invite link">${icon('copy')} Copy invite</button>
+              </div>
+            ` : ''}
+            ${!inRoom && discord.isDiscord ? `
+              <button class="lh-btn gold wide" data-action="join-activity" ${connected ? '' : 'disabled'}>
+                ${connected ? 'Join this Activity kitchen' : 'Connecting to the kitchen…'}
+              </button>
+            ` : !inRoom ? `
+              <div class="lh-room-actions">
+                <button class="lh-btn purple wide" data-action="create-room" ${!connected ? 'disabled' : ''}>Create friends room</button>
+                <div class="lh-join-row">
+                  <input id="join-code-input" class="lh-input code" maxlength="6" placeholder="ROOM CODE" value="${esc(this.joinCodeDraft)}" aria-label="Room code" />
+                  <button class="lh-btn gold" data-action="join-room" ${!connected ? 'disabled' : ''}>Join</button>
+                </div>
+              </div>
+              <p class="lh-note">Play solo straight from a mode, or create a room and share the code (up to 8 chefs and 7 spectators).</p>
+            ` : `
+              <div class="lh-roster">
+                ${lobby.members.map((m) => `
+                  <div class="lh-roster-item ${m.id === ctx.myPlayerId ? 'is-me' : ''}" title="${esc(m.name)}${m.role === 'spectator' ? ' (watching)' : ''}">
+                    <span class="lh-face" style="--ring:${teamColor(m) || '#f3a82a'}">${m.avatarUrl ? `<img src="${esc(m.avatarUrl)}" alt="" referrerpolicy="no-referrer" />` : `<b>${esc((m.name || '?').slice(0, 1).toUpperCase())}</b>`}</span>
+                    <span class="lh-roster-name">${m.id === lobby.hostId ? `<span class="lh-crown" title="Host">${icon('crown')}</span>` : ''}${esc(m.name)}</span>
+                    ${settingsVersus && m.role === 'chef' ? `<span class="lh-team ${m.team}">${m.team === 'red' ? 'CHILI' : 'BERRY'}</span>` : ''}
+                    <span class="lh-role ${m.role}" title="${m.role === 'spectator' ? 'Spectating' : 'Cooking'}">${icon(m.role === 'spectator' ? 'eye' : 'pan')}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="lh-squad">
+                ${settingsVersus && myMember?.role === 'chef' ? `<button class="lh-btn teal sm" data-action="switch-team">${icon('swap')} Team ${myMember.team === 'red' ? 'Chili' : 'Berry'}</button>` : ''}
+                <button class="lh-btn teal sm" data-action="toggle-role">${myMember?.role === 'spectator' ? `${icon('pan')} Join kitchen` : `${icon('eye')} Spectate`}</button>
+                ${!lobby.isDiscord ? '<button class="lh-btn magenta sm" data-action="leave-room">Leave</button>' : ''}
+              </div>
+            `}
+          </div>
+        </div>`;
+    }
+
+    const intro = this._introPending;
+    this._introPending = false;
+    this._pickerIntro = false;
+    this._pickAnimKey = null;
+
+    this.root.innerHTML = `
+      <div class="lh ${intro ? 'intro' : ''} ${picker ? 'has-picker' : ''} ${settingsIsShowdown ? 'section-showdown' : 'section-overcooked'}" data-lobby-section="${settingsIsShowdown ? 'showdown' : 'overcooked'}">
+        <div class="lh-embers" aria-hidden="true">${EMBERS.map(([x, y, s, o, d]) => `<i style="--ex:${x}%;--ey:${y}%;--es:${s}px;--eo:${o};--ed:${d}s"></i>`).join('')}</div>
+        <div class="lh-stage">
+          <div class="chefs-3d-host lh-chefs"></div>
+          <button type="button" class="lh-chef-hit" data-action="open-chef" title="Customize ${esc(curName)}" aria-label="Customize chef"></button>
         </div>
-
-        ${dockHtml}
-
+        <div class="lh-player-area">${playerHtml}</div>
+        <div class="lh-logo" aria-label="Chef Showdown">
+          <span class="lh-logo-chef">chef<span class="lh-logo-mascot">${LOGO_BURGER}</span></span>
+          <span class="lh-logo-showdown">SHOWDOWN</span>
+        </div>
+        <div class="lh-right">
+          ${unlocksHtml}
+          ${partyHtml}
+        </div>
+        ${modesHtml}
+        ${utilityHtml}
+        ${pickerHtml}
         ${drawerHtml}
       </div>
     `;
 
-    // Mount the live 3D chef stage canvas into .chefs-3d-host
+    // Mount the live 3D chef stage canvas
     const hostEl = this.root.querySelector('.chefs-3d-host');
-    this.stage3D.setChefs(chefSpecs, { mode: 'lobby', hasStandbySlot: aiStandby });
+    this.stage3D.setChefs(chefSpecs, { mode: 'lobby', hasStandbySlot: false });
     this.stage3D.mount(hostEl);
 
     this._bindEvents(ctx, isHost, pass);
+
+    // Keyboard users land on the picker's Back button when the stage select step opens
+    if (this._focusPicker && picker) {
+      this._focusPicker = false;
+      this.root.querySelector('.lh-back')?.focus({ preventScroll: true });
+    }
+  }
+
+  _switchToOvercooked(settings) {
+    const mode = OVERCOOKED_MODES.includes(this.lastOvercookedMode) ? this.lastOvercookedMode : 'coop_rush';
+    const lv = getLevelById(settings.levelId) || LEVELS[0];
+    this.h.onUpdateSettings?.({ mode, levelId: lv.id, restaurantId: lv.restaurantId });
+  }
+
+  // Switch to a Chef Showdown mode; returns false when no stage of that mode is open yet (browse only).
+  _switchShowdownMode(mode, settings, pass) {
+    const stages = getShowdownStagesForMode(mode);
+    const unlocked = stages.find((s) => s.id === settings.stageId && isStageUnlocked(s.id, pass.xp, pass))
+      || stages.find((s) => isStageUnlocked(s.id, pass.xp, pass));
+    if (!unlocked) {
+      if (mode === 'versus_shared') this.h.onNotify?.('Play a Score Attack to unlock Versus (5 Server XP needed).');
+      return false;
+    }
+    if (settings.mode !== mode || settings.stageId !== unlocked.id) {
+      this.h.onUpdateSettings?.({ mode, stageId: unlocked.id, restaurantId: unlocked.restaurantId });
+    }
+    return true;
   }
 
   _bindEvents(ctx, isHost, pass) {
@@ -783,7 +889,7 @@ export class LobbyUI {
 
     this.root.querySelectorAll('[data-close-drawer]').forEach((el) => {
       el.addEventListener('click', (e) => {
-        if (e.target === el) {
+        if (e.target === el || el.tagName === 'BUTTON') {
           this.drawer = null;
           this._rerender();
         }
@@ -850,6 +956,7 @@ export class LobbyUI {
     this.root.querySelectorAll('[data-page]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.levelPage += Number(btn.dataset.page);
+        this._pickerIntro = true;
         this._rerender();
       });
     });
@@ -861,7 +968,24 @@ export class LobbyUI {
       btn.addEventListener('click', () => this.h.onUpdateProfile?.({ hat: btn.dataset.hat }));
     });
 
-    // Locked Showdown stage cards show a friendly toast explaining the XP needed and never start.
+    // Mode panels open the stage select step (the original lobby's "PICK A STAGE")
+    this.root.querySelectorAll('[data-open-picker]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kind = btn.dataset.openPicker;
+        this._pickerIntro = true;
+        this._focusPicker = true;
+        if (kind === 'overcooked') {
+          this.picker = { kind: 'overcooked' };
+          if (isHost && inShowdown) this._switchToOvercooked(settings);
+        } else {
+          this.picker = { kind: 'showdown', mode: kind };
+          if (isHost) this._switchShowdownMode(kind, settings, pass);
+        }
+        this._rerender();
+      });
+    });
+
+    // Locked stage tiles show a friendly toast explaining the XP needed and never start.
     this.root.querySelectorAll('[data-stage]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const st = getShowdownStage(btn.dataset.stage);
@@ -878,7 +1002,8 @@ export class LobbyUI {
           return;
         }
         if (!isHost) return;
-        this.browseShowdownMode = null;
+        if (this.picker?.kind === 'showdown') this.picker.mode = st.mode;
+        this._pickAnimKey = st.id;
         this.h.onUpdateSettings?.({
           mode: st.mode,
           stageId: st.id,
@@ -888,61 +1013,14 @@ export class LobbyUI {
     });
 
     if (isHost) {
-      // Top-level section switcher: Chef Showdown vs Overcooked
-      this.root.querySelectorAll('.sc-sec-btn[data-section]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const sec = btn.dataset.section;
-          if (sec === 'showdown') {
-            if (inShowdown) return;
-            this.browseShowdownMode = null;
-            const preferredMode = this.lastShowdownMode || 'showdown_classic';
-            const candidates = getShowdownStagesForMode(preferredMode);
-            const unlocked = candidates.find((s) => isStageUnlocked(s.id, pass.xp, pass));
-            const target = unlocked || getShowdownStagesForMode('showdown_classic')[0];
-            if (!unlocked && preferredMode === 'versus_shared') {
-              this.browseShowdownMode = 'versus_shared';
-            }
-            this.h.onUpdateSettings?.({
-              mode: target.mode,
-              stageId: target.id,
-              restaurantId: target.restaurantId,
-            });
-          } else if (sec === 'overcooked') {
-            if (!inShowdown) return;
-            this.browseShowdownMode = null;
-            const mode = OVERCOOKED_MODES.includes(this.lastOvercookedMode) ? this.lastOvercookedMode : 'coop_rush';
-            const lv = getLevelById(settings.levelId) || LEVELS[0];
-            this.h.onUpdateSettings?.({
-              mode,
-              levelId: lv.id,
-              restaurantId: lv.restaurantId,
-            });
-          }
-        });
-      });
-
-      // Chef Showdown sub-mode toggle (Score Attack / Versus)
+      // Score Attack / Versus switch inside the stage select step
       this.root.querySelectorAll('[data-sd-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const mode = btn.dataset.sdMode;
-          const stages = getShowdownStagesForMode(mode);
-          const unlocked = stages.find((s) => s.id === settings.stageId && isStageUnlocked(s.id, pass.xp, pass))
-            || stages.find((s) => isStageUnlocked(s.id, pass.xp, pass));
-          if (unlocked) {
-            this.browseShowdownMode = null;
-            this.h.onUpdateSettings?.({
-              mode,
-              stageId: unlocked.id,
-              restaurantId: unlocked.restaurantId,
-            });
-          } else {
-            // Let the player browse locked Versus stages at 0 XP while clearly explaining how to unlock Versus
-            this.browseShowdownMode = mode;
-            if (mode === 'versus_shared') {
-              this.h.onNotify?.('Play a Score Attack to unlock Versus (5 Server XP needed).');
-            }
-            this._rerender();
-          }
+          this.picker = { kind: 'showdown', mode };
+          this._pickerIntro = true;
+          this._switchShowdownMode(mode, settings, pass);
+          this._rerender();
         });
       });
 
@@ -958,7 +1036,10 @@ export class LobbyUI {
         btn.addEventListener('click', () => {
           const lv = getLevelById(btn.dataset.level);
           if (lv) {
-            this.h.onUpdateSettings?.({ levelId: lv.id, restaurantId: lv.restaurantId });
+            this._pickAnimKey = lv.id;
+            const patch = { levelId: lv.id, restaurantId: lv.restaurantId };
+            if (inShowdown) patch.mode = OVERCOOKED_MODES.includes(this.lastOvercookedMode) ? this.lastOvercookedMode : 'coop_rush';
+            this.h.onUpdateSettings?.(patch);
           }
         });
       });
@@ -982,6 +1063,9 @@ export class LobbyUI {
         } else if (act === 'open-crew') {
           this.drawer = this.drawer === 'crew' ? null : 'crew';
           this._rerender();
+        } else if (act === 'close-picker') {
+          this.picker = null;
+          this._rerender();
         } else if (act === 'open-unlocks') {
           this.openServerUnlocksModal(ctx);
         } else if (act === 'toggle-ai-quick' && isHost && !inShowdown) {
@@ -1003,8 +1087,7 @@ export class LobbyUI {
         else if (act === 'toggle-music') this.h.onToggleMusic?.();
         else if (act === 'toggle-sfx') this.h.onToggleSfx?.();
         else if (act === 'open-recipes') {
-          const curMode = settings.mode;
-          this.openRecipesModal(settings.restaurantId, curMode);
+          this.openRecipesModal(settings.restaurantId, settings.mode);
         } else if (act === 'open-leaderboard') this.openLeaderboardModal();
         else if (act === 'open-discord-guide') this.openDiscordGuideModal();
       });
@@ -1042,7 +1125,7 @@ export class LobbyUI {
               <strong>${esc(r.shortName)}</strong>
               <small>${esc(r.sub)}</small>
             </div>
-            <span class="su-cell-state">${unlocked ? '✓' : '🔒'}</span>
+            <span class="su-cell-state">${unlocked ? '✓' : icon('lock')}</span>
           </div>
         `;
       }).join('');
@@ -1052,8 +1135,8 @@ export class LobbyUI {
       <div class="modal-backdrop" data-close="1">
         <div class="modal-card wide su-modal" role="dialog" aria-label="Server Unlocks">
           <div class="modal-head">
-            <h2>⭐ Server Unlocks</h2>
-            <button class="round-btn coral mini" data-close="1" aria-label="Close">✕</button>
+            <h2>Server Unlocks</h2>
+            <button class="round-btn coral mini lh-modal-x" data-close="1" aria-label="Close">✕</button>
           </div>
 
           <div class="su-summary-grid">
@@ -1163,8 +1246,8 @@ export class LobbyUI {
       <div class="modal-backdrop" data-close="1">
         <div class="modal-card wide">
           <div class="modal-head">
-            <h2>${isShowdownHelp ? '🔥 Chef Showdown Help' : '📖 Overcooked Recipe Book'}</h2>
-            <button class="round-btn coral mini" data-close="1" aria-label="Close">✕</button>
+            <h2>${isShowdownHelp ? 'Chef Showdown Help' : 'Overcooked Recipe Book'}</h2>
+            <button class="round-btn coral mini lh-modal-x" data-close="1" aria-label="Close">✕</button>
           </div>
           <div class="modal-tabs">
             <button class="seg-btn ${isShowdownHelp ? 'active' : ''}" data-rsec="showdown">Chef Showdown</button>
@@ -1177,7 +1260,7 @@ export class LobbyUI {
                 ${RESTAURANT_LIST.map((r) => `<option value="${r.id}" ${this.recipeTab === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
               </select>
               <button class="seg-btn ${!tips ? 'active' : ''}" data-rview="cards">Recipes</button>
-              <button class="seg-btn ${tips ? 'active' : ''}" data-rview="tips">💡 Tips</button>
+              <button class="seg-btn ${tips ? 'active' : ''}" data-rview="tips">Tips</button>
             `}
           </div>
           ${isShowdownHelp ? (sdMenus ? `
@@ -1282,14 +1365,14 @@ export class LobbyUI {
     this.lbPage = Math.max(0, Math.min(pageCount - 1, this.lbPage));
     const start = this.lbPage * perPage;
     const pageRows = rows.slice(start, start + perPage);
-    const rank = (i) => (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1);
+    const rank = (i) => `<span class="lb-medal m${i + 1}">#${i + 1}</span>`;
 
     this.modalRoot.innerHTML = `
       <div class="modal-backdrop" data-close="1">
         <div class="modal-card wide">
           <div class="modal-head">
-            <h2>🏆 Leaderboards</h2>
-            <button class="round-btn coral mini" data-close="1" aria-label="Close">✕</button>
+            <h2>Leaderboards</h2>
+            <button class="round-btn coral mini lh-modal-x" data-close="1" aria-label="Close">✕</button>
           </div>
           <div class="modal-tabs">
             <button class="seg-btn ${this.lbFilter.tab === 'chefs' ? 'active' : ''}" data-lbtab="chefs">All Runs</button>
@@ -1383,8 +1466,8 @@ export class LobbyUI {
       <div class="modal-backdrop" data-close="1">
         <div class="modal-card wide">
           <div class="modal-head">
-            <h2>🎮 Launch Inside Discord</h2>
-            <button class="round-btn coral mini" data-close="1" aria-label="Close">✕</button>
+            <h2>Launch Inside Discord</h2>
+            <button class="round-btn coral mini lh-modal-x" data-close="1" aria-label="Close">✕</button>
           </div>
           <div class="guide-steps">
             <div class="guide-step"><span>1</span><div><strong>Create a Discord App</strong> at <code>discord.com/developers/applications</code> and enable <strong>Activities</strong>.</div></div>
