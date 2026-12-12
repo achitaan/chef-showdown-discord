@@ -272,14 +272,17 @@ function face(parent,skin,dye,style,trim){
   sew(g);return g;
 }
 
-function leg(parent,s,chef,pants,shoe,dress){
+function leg(parent,s,chef,pants,shoe,dress,accent=null){
   const hip=chef?.609:.569,shin=hip*.47;
-  const g=joint(parent,s*(chef?.070:.079),hip,s*(chef?.026:.014));
+  const g=joint(parent,s*(chef?.072:.079),hip,s*(chef?.016:.014));
   const knee=joint(g,s*.008,-hip+shin,.011);
   // The top ring tucks in under the hip: it never shows below the hem, and a
   // full-width cap rolled through a coat or shirt side whenever the leg turned.
-  const thigh=loft(g,pants,[[-hip+shin-.037,.046,.048,s*.008,.011],[-hip+shin+.033,.051,.052,s*.008,.011],
-    [-.152,.058,.06],[-.06,.053,.052],[-.012,.044,.043],[.02,.03,.03]]);
+  const thigh=loft(g,pants,chef
+    ?[[-hip+shin-.042,.034,.036,s*.008,.011],[-hip+shin-.020,.047,.049,s*.008,.011],[-hip+shin+.032,.052,.053,s*.008,.011],
+      [-.152,.058,.060],[-.06,.054,.053],[-.012,.045,.044],[.02,.03,.03]]
+    :[[-hip+shin-.037,.046,.048,s*.008,.011],[-hip+shin+.033,.051,.052,s*.008,.011],
+      [-.152,.058,.06],[-.06,.053,.052],[-.012,.044,.043],[.02,.03,.03]]);
   // Actual relative morphs ease the front knee outward and compress the
   // back of the fabric. SceneManager drives both weights during gait.
   if(chef){
@@ -293,132 +296,202 @@ function leg(parent,s,chef,pants,shoe,dress){
       a.name=i?'FullBend':'HalfBend';return a;
     });thigh.updateMorphTargets();
   }
-  // r28 chefs: the trousers taper to a narrow cuff above the shoe, and the shoe collar closes round it (no opening).
-  loft(knee,pants,chef?[[-shin+.088,.029,.032,0,-.009],[-shin+.119,.033,.036,0,-.012],[-.136,.037,.040,0,-.008],[-.095,.045,.048,0,-.004],[-.055,.053,.054],[.025,.047,.049]]
+  // Chefs: tailored trousers taper cleanly into a crisp ankle cuff; top of shin tucks smoothly inside thigh (no knee slit).
+  loft(knee,pants,chef?[[-shin+.096,.031,.034,0,-.008],[-shin+.124,.035,.038,0,-.010],[-.136,.040,.043,0,-.007],[-.092,.047,.049,0,-.003],[-.046,.051,.052],[.008,.043,.045],[.030,.032,.034]]
     :[[-shin+.088,.036,.041,0,-.009],[-shin+.119,.041,.044,0,-.012],[-.136,.048,.052,0,-.008],[-.055,.053,.054],[.025,.047,.049]]);
   const foot=joint(knee,0,-shin,0);foot.rotation.y=s*.10;
-  loft(foot,rubber,[[.005,.052,.114,0,.042],[.01,.062,.12,0,.041],[.032,.063,.124,0,.042],[.04,.059,.12,0,.042]]);
-  loft(foot,shoe,chef?[[.035,.061,.119,0,.041],[.054,.062,.117,0,.043],[.074,.057,.095,0,.025],[.10,.048,.066,0,.005],[.126,.035,.039,0,-.011]]
-    :[[.035,.061,.119,0,.041],[.054,.062,.117,0,.043],[.074,.057,.095,0,.025],[.10,.048,.066,0,.005],[.126,.045,.05,0,-.011]]);
-  oval(foot,ivory,0,.054,.123,.054,.027,.045);
-  if(chef)for(let k=0;k<3;k++)cord(foot,ivory,[[-.035,.094+k*.011,.077-k*.019],[0,.105+k*.01,.077-k*.019],[.034,.095+k*.011,.075-k*.019]],.0055);
-  for(const side of [-1,1])cord(foot,rubber,[[side*.051,.078,-.016],[side*.055,.066,.024],[side*.058,.065,.057]],.006);
-  if(dress)loft(foot,ivory,[[.108,.041,.045,0,-.009],[.149,.041,.046,0,-.009]]);
+  if(chef){
+    const trim=accent||'#e6493a',lightUpper=shoe===CHEF0_SHOE;
+    const sole='#f7f6f2',tread='#232732',collar=lightUpper?shadeOf(trim,-.04):'#33394a';
+    // Deliberate arcade sneaker: dark tread outsole + chunky white midsole + sculpted upper + tongue + accent flash.
+    loft(foot,tread,[[.002,.055,.118,0,.043],[.010,.060,.123,0,.043]]);
+    loft(foot,sole,[[.009,.061,.124,0,.043],[.025,.065,.129,0,.044],[.044,.063,.126,0,.043]]);
+    // Sculpted sneaker upper & heel counter
+    loft(foot,shoe,[[.040,.061,.122,0,.041],[.060,.062,.118,0,.042],[.080,.056,.094,0,.022],[.104,.047,.064,0,.003],[.124,.038,.043,0,-.009]],22);
+    // Padded ankle collar & raised tongue
+    loft(foot,collar,[[.108,.044,.054,0,-.006],[.126,.040,.046,0,-.009],[.136,.035,.040,0,-.009]],20);
+    oval(foot,lightUpper?'#e7e9ef':shoe,0,.118,.036,.030,.028,.018);
+    // Crisp toe cap overlay (white on dark sneakers, soft cool stone on white sneakers)
+    oval(foot,lightUpper?'#dde1ea':sole,0,.058,.126,.055,.026,.046);
+    // Three crisp contrast laces across the vamp
+    const laceCol=lightUpper?'#3a4052':sole;
+    for(let k=0;k<3;k++)cord(foot,laceCol,[[-.034,.094+k*.012,.079-k*.019],[0,.106+k*.011,.079-k*.019],[.034,.094+k*.012,.078-k*.019]],.006);
+    // Bold team-accent side flash & heel tab (cleanly on the upper above the white midsole)
+    for(const side of [-1,1])cord(foot,trim,[[side*.051,.088,-.018],[side*.058,.074,.024],[side*.059,.071,.062]],.007);
+    oval(foot,trim,0,.095,-.052,.028,.024,.014);
+  }else{
+    loft(foot,rubber,[[.005,.052,.114,0,.042],[.01,.062,.12,0,.041],[.032,.063,.124,0,.042],[.04,.059,.12,0,.042]]);
+    loft(foot,shoe,[[.035,.061,.119,0,.041],[.054,.062,.117,0,.043],[.074,.057,.095,0,.025],[.10,.048,.066,0,.005],[.126,.045,.05,0,-.011]]);
+    oval(foot,ivory,0,.054,.123,.054,.027,.045);
+    for(const side of [-1,1])cord(foot,rubber,[[side*.051,.078,-.016],[side*.055,.066,.024],[side*.058,.065,.057]],.006);
+    if(dress)loft(foot,ivory,[[.108,.041,.045,0,-.009],[.149,.041,.046,0,-.009]]);
+  }
   sew(foot);sew(knee);if(!chef)sew(g);
   else {
     // Tailor the skins, not the joint transforms: ankles still level in
     // world space and the knee morphs keep their original local frame.
-    thigh.scale.set(.82,1,.86);
-    for(const part of knee.children)if(part.isMesh)part.scale.set(.80,1,.84);
-    for(const part of foot.children)if(part.isMesh)part.scale.set(.77,.93,.85);
+    thigh.scale.set(.84,1,.87);
+    for(const part of knee.children)if(part.isMesh)part.scale.set(.83,1,.86);
+    for(const part of foot.children)if(part.isMesh)part.scale.set(.85,.98,.92);
   }
   return [g,knee,thigh];
 }
 
-function arm(body,s,y,skin,cloth,lower,longSleeve,guest=false){
+function arm(body,s,y,skin,cloth,lower,longSleeve,guest=false,glove=null){
   const a=joint(body,s*.133,y-.016,-.004),e=joint(a,s*.031,-.192,-.018);
-  loft(a,longSleeve?cloth:lower,[[-.211,.038,.04,s*.031,-.018],[-.167,.042,.043,s*.032,-.014],[-.092,.044,.046,s*.019],[-.045,.036,.040]]);
-  loft(a,cloth,[[-.12,.050,.056,s*.022],[-.108,.053,.057,s*.022],[-.037,.058,.063,s*.011],[.014,.053,.054],[.045,.036,.034], [.052,.013,.013]],24,
-    (p,a,j)=>{if(j>2){p[1]-=(guest?.03:.022)*j/5*(.5+.5*s*Math.sin(a));p[0]-=s*.014*(j-2)/3}});
-  loft(e,lower,[[-.164,.031,.03,-s*.024,.085],[-.139,.035,.036,-s*.019,.065],[-.087,.041,.042,-s*.008,.033],[-.02,.041,.042],[.025,.035,.037]]);
-  // Taper into the heel of the palm and turn the knuckles forward.
-  // Neither the elbow joint nor the carried-food attachment is changed.
-  loft(e,skin,[[-.211,.015,.014,-s*.029,.116],[-.197,.025,.024,-s*.029,.111],
-    [-.181,.031,.024,-s*.027,.104],[-.163,.026,.022,-s*.025,.091],[-.154,.024,.023,-s*.023,.083]],16);
-  oval(e,skin,-s*.045,-.184,.118,.013,.024,.014,-s*.42);
+  if(glove){
+    // Chef upper arm: sleek undersleeve neatly tucked inside a tailored short sleeve with a non-overlapping team cuff.
+    loft(a,lower,[[-.212,.038,.040,s*.031,-.018],[-.166,.040,.042,s*.031,-.014],[-.096,.041,.043,s*.020],[-.046,.035,.038]],18);
+    loft(a,cloth,[[-.107,.053,.057,s*.022],[-.102,.056,.060,s*.022],[-.034,.061,.064,s*.009],[.018,.058,.058,-s*.004],[.046,.044,.042,-s*.012],[.056,.018,.018,-s*.014]],24,
+      (p,ang,j)=>{if(j>2){p[1]-=.018*j/5*(.5+.5*s*Math.sin(ang));p[0]-=s*.012*(j-2)/3}});
+    // Clean non-overlapping rolled team-accent sleeve cuff (tucked underside prevents dark cap normals & z-fighting)
+    loft(a,glove.accent,[[-.120,.046,.050,s*.023],[-.117,.059,.063,s*.023],[-.106,.058,.062,s*.022],[-.104,.052,.056,s*.022]],24);
+    // Forearm with smooth rounded elbow cap so bent/crossed arms stay seamless
+    loft(e,lower,[[-.138,.033,.034,-s*.019,.066],[-.118,.036,.038,-s*.016,.052],[-.078,.041,.042,-s*.007,.029],[-.016,.041,.042],[.024,.037,.039],[.040,.022,.024]],20);
+    // Deliberate chef glove: stacked non-overlapping team stripe + dark cuff + sculpted arcade glove & thumb
+    loft(e,glove.accent,[[-.147,.039,.039,-s*.021,.072],[-.136,.041,.041,-s*.019,.065],[-.133,.035,.036,-s*.018,.062]],20);
+    loft(e,glove.cuff,[[-.162,.034,.033,-s*.024,.082],[-.158,.039,.038,-s*.023,.079],[-.146,.040,.040,-s*.021,.072]],20);
+    loft(e,glove.body,[[-.222,.018,.015,-s*.030,.124],[-.208,.030,.025,-s*.030,.118],
+      [-.188,.037,.028,-s*.028,.108],[-.168,.033,.026,-s*.025,.094],[-.156,.029,.026,-s*.023,.084]],18);
+    oval(e,glove.body,-s*.048,-.188,.118,.015,.028,.015,-s*.40);
+  }else{
+    loft(a,longSleeve?cloth:lower,[[-.211,.038,.04,s*.031,-.018],[-.167,.042,.043,s*.032,-.014],[-.092,.044,.046,s*.019],[-.045,.036,.040]]);
+    loft(a,cloth,[[-.12,.050,.056,s*.022],[-.108,.053,.057,s*.022],[-.037,.058,.063,s*.011],[.014,.053,.054],[.045,.036,.034], [.052,.013,.013]],24,
+      (p,a,j)=>{if(j>2){p[1]-=(guest?.03:.022)*j/5*(.5+.5*s*Math.sin(a));p[0]-=s*.014*(j-2)/3}});
+    loft(e,lower,[[-.164,.031,.03,-s*.024,.085],[-.139,.035,.036,-s*.019,.065],[-.087,.041,.042,-s*.008,.033],[-.02,.041,.042],[.025,.035,.037]]);
+    // Taper into the heel of the palm and turn the knuckles forward.
+    // Neither the elbow joint nor the carried-food attachment is changed.
+    loft(e,skin,[[-.211,.015,.014,-s*.029,.116],[-.197,.025,.024,-s*.029,.111],
+      [-.181,.031,.024,-s*.027,.104],[-.163,.026,.022,-s*.025,.091],[-.154,.024,.023,-s*.023,.083]],16);
+    oval(e,skin,-s*.045,-.184,.118,.013,.024,.014,-s*.42);
+  }
   sew(e);sew(a);return [a,e];
 }
 
 function apron(g,accent){
-  // Partial wrap; the trailing corners dip, and two shallow cloth folds
-  // react to key light rather than being painted lines on a cylinder. The folds
-  // stand out from the cloth line instead of cutting in: a valley pressed into
-  // the trouser leg and let it show through as dark specks.
-  loft(g,'#f8f4e9',[[.464,.172,.119],[.48,.171,.119],[.606,.153,.117],[.721,.125,.099],[.745,.122,.095]],32,
-    (p,a,j)=>{const w=(4-j)/4;p[1]+=w*(.022*Math.cos(a+.4)+.011*Math.sin(2*a));p[2]+=(j<3?.0065*w:0)*(1+Math.cos(3*a-.66));p[0]-=.012*w});
-  // Turned hem: a rolled, slightly shaded edge that follows the dipping corners.
-  loft(g,'#e2d9c6',[[.452,.171,.119],[.461,.179,.125],[.474,.178,.124],[.483,.172,.12]],32,
-    (p,a)=>{p[1]+=.022*Math.cos(a+.4)+.011*Math.sin(2*a);p[2]+=.0065+.007*Math.cos(5*a)});
-  loft(g,accent,[[.708,.131,.104],[.714,.134,.106],[.741,.132,.105],[.748,.127,.102]]);
-  oval(g,accent,-.115,.726,.059,.029,.025,.022);
-  cord(g,accent,[[-.113,.716,.065],[-.112,.675,.077],[-.124,.615,.078]],.011);
-  cord(g,accent,[[-.113,.716,.068],[-.094,.682,.087],[-.096,.648,.087]],.009);
-  cord(g,'#dcd4c5',[[.033,.658,.118],[.032,.602,.121],[.056,.59,.116],[.089,.606,.104],[.087,.656,.102]],.0037);
+  // Fitted kitchen waist apron with distinct tailored linen tone, non-overlapping team-color hem border,
+  // single-piece sculpted waist sash + side tie, and clean non-overlapping patch pocket.
+  // Stacking hemTrim and linen end-to-end (no concentric inner skirt behind hemTrim) eliminates all
+  // z-fighting and drape-collision dark specks along the hem and belt.
+  const linen='#e9e6de',pocketCol='#f4f2eb',hemTrim=shadeOf(accent,-.05),tieShade=shadeOf(accent,-.12);
+  const fold=(p,a)=>{
+    const w=Math.max(0,Math.min(1,(.744-p[1])/(.744-.470)));
+    p[1]+=w*(.014*Math.cos(a+.35)+.006*Math.sin(2*a));
+    p[2]+=w*.0045*(1+Math.cos(3*a-.55));
+    p[0]-=.006*w;
+  };
+  // Bottom team-color hem border (tucked underside cap keeps rim normals bright & clean; zero overlap with linen)
+  loft(g,hemTrim,[[.466,.140,.101],[.472,.154,.113],[.498,.151,.111],[.502,.145,.106]],32,fold);
+  // Tailored linen apron skirt stacked cleanly above the hem border up into the waist sash
+  loft(g,linen,[[.498,.150,.110],[.504,.150,.110],[.604,.139,.105],[.708,.125,.098],[.716,.122,.096]],32,fold);
+  // Single-piece structured team waist sash with cleanly tucked top/bottom bevels (zero overlap, zero dark specks)
+  loft(g,accent,[[.704,.124,.098],[.711,.137,.109],[.745,.135,.107],[.753,.124,.099]],32);
+  // Sculpted side knot & two neat hanging ribbon ties
+  oval(g,accent,-.121,.728,.063,.028,.025,.022);
+  cord(g,accent,[[-.119,.716,.069],[-.119,.672,.081],[-.129,.612,.082]],.011);
+  cord(g,tieShade,[[-.117,.716,.071],[-.097,.680,.090],[-.100,.644,.090]],.009);
+  // Sculpted right-front utility patch pocket + non-overlapping team-color top binding bar
+  loft(g,pocketCol,[[.574,.026,.005,.060,.109],[.580,.036,.011,.060,.111],[.646,.036,.011,.058,.108],[.648,.030,.007,.058,.106]],16);
+  loft(g,accent,[[.645,.031,.008,.058,.108],[.648,.037,.012,.058,.109],[.658,.037,.012,.057,.109],[.661,.029,.006,.057,.107]],16);
 }
 export function chefUniform(accent,wardrobe,hemEase=false){
-  const torso=joint(null),white=wardrobe?.jacket??'#fffaf0',skin='#e5a879';
-  loft(torso,white,[[.605,.132,.091],[.652,.135,.096],[.747,.119,.096],[.863,.128,.106],
-    [.967,.148,.106],[1.021,.144,.099],[1.05,.12,.08],[1.076,.066,.061]]);
-  // Jacket hem and a double-breasted front seam.
-  loft(torso,'#e9e1d0',[[.597,.132,.092],[.606,.139,.098],[.62,.139,.098],[.63,.134,.094]]);
-  cord(torso,'#c7c1b6',[[.031,.75,.097],[.044,.824,.107],[.045,.935,.103],[.010,1.023,.099]],.006);
-  // Pressed overlap and piping follow the jacket, not an enlarged hem.
-  cord(torso,'#f4eee0',[[.043,.751,.096],[.054,.834,.103],[.055,.934,.101],[.019,1.024,.096]],.004);
-  apron(torso,accent);
-  // A narrow jacket stand continues under the dome when the lobby pose
-  // turns the torso away. It fills the joint, not the outside silhouette.
-  loft(torso,white,[[1.045,.085,.067],[1.072,.073,.062],[1.114,.060,.054]]);
-  loft(torso,ink,[[1.051,.092,.078],[1.066,.086,.073],[1.093,.065,.061]],28,
-    (p,a,j)=>{if(j===0)p[1]-=.025*Math.pow(Math.max(0,Math.cos(a+.14)),3)});
-  oval(torso,ink,-.009,1.028,.087,.016,.016,.012);
-  loft(torso,ink,[[1.001,.003,.004,.007,.100],[1.010,.012,.008,.002,.099],[1.027,.012,.008,-.009,.088]],12);
+  const torso=joint(null),white=wardrobe?.jacket??'#fcfbf7',skin='#e5a879';
+  const placketCol=shadeOf(white,.02),seamCol='#b5b1a7',collarDark='#232733',trouserCol='#252935';
+  // Tailored arcade chef jacket: broader confident shoulders, clean tapered waist, structured chest.
+  loft(torso,white,[[.620,.128,.093],[.668,.126,.094],[.748,.120,.095],[.858,.137,.104,0,.005],
+    [.962,.156,.106,0,.005],[1.018,.151,.098,0,.003],[1.050,.124,.082],[1.078,.076,.066]],28);
+  // Subtle crisp double-breasted front overlap panel (cleanly frames the two button rows)
+  loft(torso,placketCol,[[.744,.070,.012,.002,.087],[.858,.072,.012,.002,.101],[.962,.072,.012,.001,.103],[1.024,.054,.011,-.004,.090]],20);
+  // Continuous vertical overlap seam OUTSIDE the right button column + diagonal crossover lapel to left collar
+  cord(torso,seamCol,[[.073,.748,.090],[.077,.856,.103],[.076,.960,.105],[.036,1.018,.104],[-.006,1.042,.095],[-.040,1.058,.082]],.0038);
+  cord(torso,accent,[[.077,.748,.088],[.081,.856,.101],[.080,.960,.103],[.040,1.019,.102],[-.002,1.043,.093],[-.036,1.060,.081]],.0024);
+  // Two crisp, bold, evenly proud columns of 3 double-breasted chef buttons
+  const btnZ=[.109,.116,.117];
   for(const s of [-1,1]){
-    for(let i=0;i<3;i++)oval(torso,ink,s*.045,.79+i*.073,.097+i*.001,.012,.012,.009);
+    for(let i=0;i<3;i++)oval(torso,'#1e212b',s*.040,.794+i*.076,btnZ[i],.0125,.0125,.009);
   }
-  cord(torso,'#aba9a6',[[.072,.751,.084],[.075,.849,.091],[.077,.939,.093],[.026,1.012,.092]],.0038);
+  apron(torso,accent);
+  // Tailored mandarin collar + solid inner neck stand seating cleanly into the helmet seal (stacked, zero overlap)
+  loft(torso,white,[[1.044,.095,.080],[1.072,.087,.074],[1.084,.082,.070]],28);
+  loft(torso,collarDark,[[1.082,.084,.072],[1.096,.080,.069],[1.106,.075,.065],[1.136,.069,.062]],28,
+    (p,a,j)=>{if(j===0)p[1]-=.012*Math.pow(Math.max(0,Math.cos(a)),3)});
   // Preserve the campaign dress code while the player's sash stays visible.
   if(wardrobe?.piece==='uniform_bib'){
-    loft(torso,wardrobe.apron,[[.749,.102,.016,0,.088],[.787,.094,.017,0,.096],[.928,.077,.015,0,.096],[.947,.068,.014,0,.093]],20);
-    for(const s of [-1,1])cord(torso,wardrobe.edging,[[s*.061,.944,.097],[s*.064,1.003,.094],[s*.069,1.047,.065]],.009);
+    loft(torso,wardrobe.apron,[[.749,.102,.016,0,.097],[.787,.094,.017,0,.105],[.928,.077,.015,0,.106],[.947,.068,.014,0,.103]],20);
+    for(const s of [-1,1])cord(torso,wardrobe.edging,[[s*.061,.944,.107],[s*.064,1.003,.103],[s*.069,1.047,.072]],.009);
   }else if(wardrobe?.piece==='uniform_towel'){
-    loft(torso,wardrobe.edging,[[.512,.047,.017,-.092,.093],[.531,.05,.018,-.094,.092],[.729,.04,.014,-.085,.085]],16);
-    cord(torso,wardrobe.apron,[[-.138,.55,.096],[-.097,.551,.112],[-.052,.553,.098]],.005);
+    loft(torso,wardrobe.edging,[[.512,.047,.017,-.092,.100],[.531,.05,.018,-.094,.099],[.729,.04,.014,-.085,.092]],16);
+    cord(torso,wardrobe.apron,[[-.138,.55,.103],[-.097,.551,.119],[-.052,.553,.105]],.005);
   }else if(wardrobe?.piece==='uniform_kerchief'){
-    cord(torso,wardrobe.edging,[[-.073,1.023,.081],[-.034,.993,.112],[-.012,.985,.12],[.045,1.008,.104],[.074,1.033,.077]],.009);
+    cord(torso,wardrobe.edging,[[-.073,1.032,.084],[-.034,1.002,.115],[-.012,.994,.122],[.045,1.016,.107],[.074,1.040,.081]],.009);
   }
   sew(torso);
-  torso.scale.set(.82,1,.87);
-  // r27: the first chef slot (the same flag as its hem clearance) wears white shoe uppers, as the reference's lead
-  // chef does; every other figure keeps the dark pair.
-  const shoe=hemEase?CHEF0_SHOE:ink;
-  const [legL,kneeL,trouserL]=leg(null,-1,true,'#26262e',shoe),[legR,kneeR,trouserR]=leg(null,1,true,'#26262e',shoe);
+  torso.scale.set(.85,1,.88);
+  // The first chef slot (same flag as hem clearance) wears crisp white-upper sneakers; others wear dark-upper sneakers.
+  const shoe=hemEase?CHEF0_SHOE:'#252a38';
+  const [legL,kneeL,trouserL]=leg(null,-1,true,trouserCol,shoe,false,accent),[legR,kneeR,trouserR]=leg(null,1,true,trouserCol,shoe,false,accent);
   drape(torso,[legL,legR],null,[.68,.78],hemEase);
-  const [armL,elbowL]=arm(null,-1,1.013,skin,white,ink,false),[armR,elbowR]=arm(null,1,1.013,skin,white,ink,false);
+  const glove={accent,cuff:'#2d3342',body:'#e5e8ef'};
+  const [armL,elbowL]=arm(null,-1,1.014,skin,white,'#272b36',false,false,glove),[armR,elbowR]=arm(null,1,1.014,skin,white,'#272b36',false,false,glove);
   for(const [s,a,e] of [[-1,armL,elbowL],[1,armR,elbowR]]){
-    a.position.x=s*.115;a.position.y+=s*.009;
-    e.position.x*=.79;
-    for(const joint of [a,e])for(const part of joint.children){
-      if(part.isMesh)part.scale.set(.79,1,.85);
+    a.position.x=s*.121;
+    e.position.x*=.82;
+    for(const jnt of [a,e])for(const part of jnt.children){
+      if(part.isMesh)part.scale.set(.82,1,.86);
     }
   }
   return {torso,legL,legR,kneeL,kneeR,trouserL,trouserR,armL,armR,elbowL,elbowR};
 }
 
+export const HEAD_R=.205;
+const CAP=1.42;
+
+// Exact spherical-normal hat seating so every hat hugs the HEAD_R glass dome at any tilt with zero gap.
+// Negative X tilt rolls the hat back along the upper crown so steep mobile cameras & dash leans keep portraits clear.
+const HAT_SEAT={toque:.168,headband:.144,beret:.162,crown:.168,party:.170};
+const _seatPos=new T.Vector3(),_seatEuler=new T.Euler(0,0,0,'YXZ');
+export function seatHatOnDome(hat,id,tiltX=null,tiltZ=null){
+  const ySeat=HAT_SEAT[id]??.168;
+  const rx=tiltX??(id==='headband'?-.40:id==='toque'?-.16:-.14);
+  const rz=tiltZ??(id==='headband'?-.14:id==='toque'?.14:.10);
+  _seatEuler.set(rx,0,rz,'YXZ');
+  _seatPos.set(0,ySeat,0).applyEuler(_seatEuler);
+  hat.position.copy(_seatPos);
+  hat.rotation.set(rx,0,rz,'YXZ');
+}
+
 export function serviceHat(id,accent){
   const h=joint(null);
   if(id==='headband'){
-    // A tied bandana: rolled band round the crown, a low cloth dome, side knot and two tails.
-    const dark=shadeOf(accent,-.09);
-    loft(h,accent,[[.03,.128,.128],[.062,.112,.112],[.086,.074,.074],[.094,.03,.03],[.095,.003,.003]],28,
-      (p,a,j)=>{p[1]+=.006*Math.sin(3*a+.8)*(j<3?1:0)});
-    loft(h,dark,[[-.012,.139,.139],[-.004,.146,.146],[.02,.146,.146],[.04,.136,.136],[.047,.124,.124]],32,
-      (p,a)=>{p[1]+=.008*Math.sin(2*a+.5)});
-    oval(h,accent,.15,.016,-.03,.054,.04,.044);
+    // Snug chef bandana / hachimaki hugging the upper crown (y=0 sits at ySeat=.144, sphere chord r=.1459).
+    const dark=shadeOf(accent,-.11),hi=shadeOf(accent,.08);
+    // Low fitted cloth crown cap hugging the top curvature of the sphere (never floats, never blocks portrait!)
+    loft(h,accent,[[.016,.134,.134],[.036,.112,.112],[.052,.079,.079],[.062,.038,.038],[.066,.004,.004]],32,
+      (p,a,j)=>{if(j<3)p[1]+=.0025*Math.sin(3*a+.6)});
+    // Rolled bandana wrap snugly hugging the upper crown
+    loft(h,dark,[[-.010,.150,.150],[-.001,.157,.157],[.015,.152,.152],[.027,.140,.140]],36,
+      (p,a)=>{p[1]+=.004*Math.sin(2*a+.4)});
+    loft(h,hi,[[-.003,.155,.155],[.008,.158,.158],[.020,.149,.149]],36,
+      (p,a)=>{p[1]+=.004*Math.sin(2*a+.4)});
+    // Crisp front piping stitch along the brow
+    cord(h,'#fffbf2',[[-.076,.007,.136],[0,.011,.158],[.076,.007,.136]],.0042);
+    // Tight side knot & two jaunty cloth tails trailing cleanly outside the glass
+    oval(h,accent,.155,.009,-.020,.036,.029,.031);
     for(let i=0;i<2;i++){
-      const tail=loft(h,i?dark:accent,[[-.1,.005,.004,.05],[-.07,.026,.011,.04],[-.036,.032,.013,.022],[.01,.02,.012]],12);
-      tail.position.set(.154,.012,-.025-i*.024);
-      tail.rotation.z=.72+i*.55;tail.scale.set(1.17,1.56,1);
+      const tail=loft(h,i?dark:accent,[[-.095,.005,.004,.042],[-.064,.024,.010,.034],[-.032,.028,.012,.018],[.008,.018,.011]],12);
+      tail.position.set(.161,.007,-.016-i*.022);
+      tail.rotation.z=.78+i*.52;tail.scale.set(1.06,1.32,1);
     }
   }else{
-    // A folded cuff supporting a gathered linen crown. Pleat valleys start
-    // at the cuff, open at the shoulder, and turn inward across the top.
-    loft(h,'#e4dccd',[[0,.092,.087],[.008,.1,.094],[.049,.099,.095],[.057,.104,.099]],36);
-    loft(h,'#fffcf0',[[.049,.097,.092],[.064,.113,.104],[.093,.132,.12],[.127,.129,.119],
-      [.149,.113,.105],[.159,.083,.078],[.159,.042,.039],[.154,.002,.002]],80,
+    // Tall classic pleated chef toque (y=0 sits at ySeat=.168, sphere chord r=.1175).
+    loft(h,'#e9e2d4',[[-.006,.116,.113],[.006,.120,.117],[.054,.118,.115],[.064,.122,.119]],36);
+    loft(h,accent,[[.000,.121,.118],[.014,.122,.119]],36);
+    loft(h,'#fffdf7',[[.054,.116,.112],[.074,.136,.129],[.110,.154,.145],[.148,.149,.141],
+      [.178,.130,.123],[.194,.095,.090],[.198,.048,.045],[.195,.003,.003]],80,
       (p,a,j)=>{
-        const t=j/7, groove=(.5+.5*Math.cos(10*a+.75*t+.24*Math.sin(3*a)))**3;
-        const k=1-[.04,.13,.19,.19,.16,.14,.08,0][j]*groove;
-        p[0]=p[0]*k-.013*t;p[2]*=k;p[1]-=.009*groove*t+.006*t*Math.cos(a);
+        const t=j/7, groove=(.5+.5*Math.cos(10*a+.7*t+.22*Math.sin(3*a)))**3;
+        const k=1-[.03,.12,.18,.18,.15,.13,.07,0][j]*groove;
+        p[0]=p[0]*k-.012*t;p[2]*=k;p[1]-=.009*groove*t+.005*t*Math.cos(a);
       });
   }
   sew(h);return h;
@@ -427,16 +500,10 @@ function shadeOf(hex,dl){
   const c=new T.Color(hex),k={};c.getHSL(k);c.setHSL(k.h,k.s,Math.max(0,Math.min(1,k.l+dl)));return '#'+c.getHexString();
 }
 
-// The head is a clear glass ball. The player's picture sits just inside it and fills it;
-// the glass only shows as a thin pale edge, a slim collar and one sharp highlight.
-const HEAD_R=.205, CAP=1.44;
-export function helmet(faceMat,accent,hat,id){
-  const head=joint(null,0,1.285,.001),portrait=joint(head);
-  head.rotation.order='YXZ';
-  const port=joint(portrait);port.rotation.x=-.5;
-  // Orthographic UVs: seen from the front the photo keeps its circular crop while it
-  // rolls away with the ball in profile.
-  const R=HEAD_R*.925,p=[0,0,R],uv=[.5,.5],tri=[],rings=12,n=56;
+// Shared orthographic-UV spherical portrait cap so the profile photo fills the bubble cleanly
+// in both kitchen and lobby/results views without warping.
+export function createPortraitCap(faceMat){
+  const R=HEAD_R*.915,p=[0,0,R],uv=[.5,.5],tri=[],rings=12,n=56;
   for(let j=1;j<=rings;j++)for(let i=0;i<n;i++){
     const a=tau*i/n,th=CAP*j/rings,s=Math.sin(th),k=s/Math.sin(CAP);
     p.push(R*s*Math.cos(a),R*s*Math.sin(a),R*Math.cos(th));uv.push(.5+k*.5*Math.cos(a),.5+k*.5*Math.sin(a));
@@ -444,27 +511,84 @@ export function helmet(faceMat,accent,hat,id){
     if(j===1)tri.push(0,at,next);else tri.push(at-n,at,next,at-n,next,next-n);
   }
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(tri);geo.computeVertexNormals();
-  const disk=mesh(port,geo,faceMat);disk.castShadow=false;
-  // Slim pale collar where the ball meets the jacket.
-  const neck=mesh(portrait,new T.CylinderGeometry(.070,.078,.018,28),std('#eef2f6',.22,.35));neck.position.y=-.2;
-  // The glass itself: clear in the middle, a thin pale line at the edge, one sharp highlight.
-  const glass=mesh(portrait,new T.SphereGeometry(HEAD_R,40,28),new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    vertexShader:`varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}`,
-    fragmentShader:`varying vec3 n,v;void main(){vec3 N=normalize(n),V=normalize(v);
-      float f=1.-max(dot(N,V),0.);
-      // About two pixels of pale edge at play size, with a faint cool band just inside it so the
-      // ball still has an outline on a pale floor. The middle stays perfectly clear.
-      float edge=smoothstep(.55,.9,f);
-      float band=smoothstep(.22,.55,f)*(1.-edge)*.36;
-      float spec=smoothstep(.2,.5,pow(max(dot(reflect(-normalize(vec3(-.5,.72,.48)),N),V),0.),52.));
-      vec3 col=mix(mix(vec3(.46,.56,.72),vec3(.95,.97,1.),edge),vec3(1.,.99,.96),spec);
-      gl_FragColor=vec4(col,max(max(edge*.96,band),spec));}`,
+  const disk=mesh(new T.Group(),geo,faceMat);disk.castShadow=false;
+  return disk;
+}
+
+// Unified glossy glass-bubble shell (studio-graded interior backing + clear fresnel/crescent-gleam dome
+// + seated satin-metal & team-accent collar). Shared by kitchen and LobbyStage3D for full consistency.
+export function createBubbleShell(parent,accent){
+  const accentCol=new T.Color(accent||'#e6493a');
+  // Opaque BackSide studio interior: sits strictly behind the front portrait cap so cutout and photo
+  // portraits pop cleanly on both bright diner floors and dark sushi/lobby backdrops.
+  const backing=mesh(parent,new T.SphereGeometry(HEAD_R*.965,32,22),new T.ShaderMaterial({
+    side:T.BackSide,transparent:false,depthWrite:true,
+    uniforms:{uAccent:{value:accentCol}},
+    vertexShader:`varying vec3 vPos;void main(){vPos=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform vec3 uAccent;varying vec3 vPos;void main(){
+      float t=clamp(vPos.y*.5+.5,0.,1.);
+      vec3 bot=mix(vec3(.09,.13,.22),uAccent,.16);
+      vec3 top=vec3(.17,.26,.40);
+      gl_FragColor=vec4(mix(bot,top,smoothstep(.12,.88,t)),1.);}`,
   }));
+  backing.castShadow=false;
+
+  // Seated neck collar: brushed satin inner ring + sleek team-accent seal meeting the mandarin collar cleanly.
+  const collar=joint(parent);
+  const flange=mesh(collar,new T.CylinderGeometry(.086,.092,.016,28),std('#dce4ee',.28,.45));
+  flange.position.y=-.184;flange.castShadow=false;
+  const seal=mesh(collar,new T.TorusGeometry(.092,.014,10,28),std(accent||'#e6493a',.34,.18));
+  seal.rotation.x=Math.PI/2;seal.position.y=-.186;seal.castShadow=false;
+  sew(collar);
+
+  // Single-draw-call glossy glass dome: crystal-clear center over portrait, luminous fresnel rim,
+  // and a sleek curved crescent gleam along the upper-left glass shoulder (never obscures eyes/face).
+  const glass=mesh(parent,new T.SphereGeometry(HEAD_R,40,28),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    uniforms:{uAccent:{value:accentCol}},
+    vertexShader:`varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`uniform vec3 uAccent;varying vec3 n,v;void main(){vec3 N=normalize(n),V=normalize(v);
+      float ndv=clamp(dot(N,V),0.,1.);
+      float f=1.-ndv;
+      float rim=smoothstep(.58,.92,f);
+      float edgeLine=smoothstep(.85,.98,f)*.42;
+      float band=smoothstep(.34,.64,f)*(1.-rim)*.18;
+      // Curved upper-left crescent gleam hugging the outer glass shoulder (clear of eyes/face, clearly legible)
+      float front=step(.05,N.z);
+      float ang=atan(N.y,-N.x);
+      float crescent=front*smoothstep(.40,.64,ang)*(1.-smoothstep(1.04,1.28,ang))
+        *(1.-smoothstep(.024,.074,abs(N.z-.55)));
+      float spark=front*smoothstep(.16,.24,ang)*(1.-smoothstep(.28,.36,ang))
+        *(1.-smoothstep(.018,.048,abs(N.z-.52)))*.88;
+      // Soft lower-right team-tinted internal bounce arc
+      float ang2=atan(-N.y,N.x);
+      float bounceArc=front*smoothstep(.35,.70,ang2)*(1.-smoothstep(1.05,1.38,ang2))
+        *(1.-smoothstep(.045,.13,abs(N.z-.46)))*.30;
+      vec3 rimCol=mix(vec3(.72,.90,1.),vec3(.97,.99,1.),rim);
+      vec3 bounce=mix(vec3(.92,.96,1.),uAccent,.36);
+      vec3 col=mix(vec3(.42,.56,.74),rimCol,smoothstep(.36,.84,f));
+      col=mix(col,vec3(.22,.32,.46),edgeLine);
+      col=mix(col,bounce,bounceArc);
+      float hi=clamp(crescent*.94+spark,0.,1.);
+      col=mix(col,vec3(1.,.996,.985),hi);
+      float alpha=max(max(rim*.88,band),clamp(crescent*.84+spark*.86+bounceArc,0.,.95));
+      gl_FragColor=vec4(col,alpha);}`,
+  }));
+  glass.castShadow=false;
   glass.renderOrder=3;
-  if(id==='headband'){hat.position.set(.013,.143,-.033);hat.rotation.set(-.36,0,-.20);hat.scale.set(1.11,.96,1.09)}
-  // A toque sits on the crown of the glass, not behind it.
-  else{hat.position.set(id==='toque'?-.016:0,id==='toque'?.193:.186,id==='toque'?-.03:-.072);hat.rotation.z=id==='toque'?.16:.09;if(id==='toque')hat.rotation.x=-.12}
+  return {backing,collar,glass};
+}
+
+// The head is a clear glass ball. The player's picture sits just inside it and fills it;
+// the glass shows as a crisp glossy shell with studio highlights and a seated team collar.
+export function helmet(faceMat,accent,hat,id){
+  const head=joint(null,0,1.285,.001),portrait=joint(head);
+  head.rotation.order='YXZ';
+  const port=joint(portrait);port.rotation.x=-.45;
+  const disk=createPortraitCap(faceMat);
+  port.add(disk);
+  createBubbleShell(portrait,accent);
+  seatHatOnDome(hat,id);
   head.add(hat);return {head,portrait,port,hat};
 }
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createChefModel, setChefAvatar } from '../renderer/ChefModels.js';
+import { createBubbleShell, createPortraitCap, seatHatOnDome } from '../renderer/HumanParts.js';
 import { createFoodMesh } from '../renderer/FoodModels.js';
 import { preloadPilotModels, pilotModelsReady } from '../renderer/PilotModels.js';
 
@@ -22,7 +23,6 @@ const THUMB_THEMES = {
 
 const THUMB_W = 320;
 const THUMB_H = 224;
-const HELMET_R = 0.205;
 
 // Disposes only the props built here: food meshes share cached materials with the game renderer.
 function disposeObject(root) {
@@ -83,22 +83,6 @@ function placeFood(mesh, target, x, baseY, z, yaw = 0) {
 }
 
 // ---------- Glossy glass-bubble PFP helmet for the showcase chefs ----------
-const RIM_VS = `
-varying vec3 vN; varying vec3 vV;
-void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vN = normalize(normalMatrix * normal);
-  vV = normalize(-mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-const RIM_FS = `
-uniform vec3 uColor; uniform float uPow; uniform float uStr;
-varying vec3 vN; varying vec3 vV;
-void main() {
-  float f = pow(1.0 - clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0), uPow);
-  gl_FragColor = vec4(uColor, f * uStr);
-}`;
-
 const UP = new THREE.Vector3(0, 1, 0);
 const _qParent = new THREE.Quaternion();
 const _qTarget = new THREE.Quaternion();
@@ -216,11 +200,11 @@ const POSE_PRESETS = {
     kneeR: [0.13, 0, -0.03],
     footYaws: [-0.18, 0.24],
     // Hand on hip (left) + confident open ready arm (right)
-    armL: [0.12, 0.12, -0.58],
-    elbowL: [-0.22, 0.28, 1.28],
-    armR: [-0.22, -0.08, 0.18],
-    elbowR: [-0.54, -0.14, -0.14],
-    fallbackArms: [[0.10, 0.15, -0.45], [-0.20, -0.10, 0.18]],
+    armL: [0.12, 0.12, -0.56],
+    elbowL: [-0.22, 0.26, 1.24],
+    armR: [-0.18, -0.08, 0.26],
+    elbowR: [-0.46, -0.10, -0.14],
+    fallbackArms: [[0.10, 0.15, -0.45], [-0.20, -0.10, 0.24]],
     greetKind: 'salute_right',
   },
   home_teammate: {
@@ -235,12 +219,12 @@ const POSE_PRESETS = {
     legR: [0.04, 0.08, 0.11],
     kneeR: [0.05, 0, -0.02],
     footYaws: [-0.16, 0.18],
-    // Asymmetric arms: right hand casually on hip, left arm bent softly forward
-    armL: [-0.36, 0.10, -0.18],
-    elbowL: [-0.74, 0.34, 0.38],
+    // Asymmetric arms: right hand casually on hip, left arm bent softly forward clear of sash
+    armL: [-0.34, 0.10, -0.24],
+    elbowL: [-0.66, 0.24, 0.22],
     armR: [0.12, -0.10, 0.54],
-    elbowR: [-0.20, -0.24, -1.24],
-    fallbackArms: [[-0.35, 0.15, -0.18], [0.10, -0.15, 0.42]],
+    elbowR: [-0.20, -0.24, -1.20],
+    fallbackArms: [[-0.35, 0.15, -0.22], [0.10, -0.15, 0.42]],
     greetKind: 'wave_left',
   },
   home_ai_active: {
@@ -284,127 +268,35 @@ const POSE_PRESETS = {
 };
 
 function buildShowcaseHelmet(chefObj, accent, hatId, hatTiltZ = 0, hatTiltX = -0.12) {
-  const R = HELMET_R;
   const helmet = new THREE.Group();
   helmet.name = 'ShowcaseHelmet';
   helmet.rotation.order = 'YXZ';
 
-  // Toon outline + deep navy interior so the portrait pops
-  const outline = new THREE.Mesh(
-    new THREE.SphereGeometry(R * 1.04, 36, 24),
-    new THREE.MeshBasicMaterial({ color: '#12060f', side: THREE.BackSide }),
-  );
-  helmet.add(outline);
-  const interior = new THREE.Mesh(
-    new THREE.SphereGeometry(R * 0.985, 36, 24),
-    new THREE.MeshBasicMaterial({ color: '#0e1730', side: THREE.BackSide }),
-  );
-  helmet.add(interior);
-
-  // Big, crisp PFP disc facing the camera (shares the chef's face material so avatar swaps propagate)
-  const face = new THREE.Mesh(new THREE.CircleGeometry(R * 0.84, 56), chefObj.faceMat);
-  face.position.set(0, -R * 0.02, R * 0.36);
+  // Same glossy bubble shell & curved orthographic portrait cap as kitchen chefs for full visual consistency.
+  const face = createPortraitCap(chefObj.faceMat);
   helmet.add(face);
-  const faceRing = new THREE.Mesh(
-    new THREE.RingGeometry(R * 0.84, R * 0.9, 56),
-    new THREE.MeshBasicMaterial({ color: accent, toneMapped: false }),
-  );
-  faceRing.position.copy(face.position);
-  faceRing.position.z -= 0.001;
-  helmet.add(faceRing);
+  createBubbleShell(helmet, accent);
 
-  // Glossy glass dome
-  const glass = new THREE.Mesh(
-    new THREE.SphereGeometry(R, 40, 28),
-    new THREE.MeshPhysicalMaterial({
-      color: '#d8ecff',
-      roughness: 0.04,
-      metalness: 0.0,
-      clearcoat: 1,
-      clearcoatRoughness: 0.03,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-    }),
-  );
-  glass.renderOrder = 6;
-  helmet.add(glass);
-
-  // Fresnel rim so the bubble reads as glass against the dark stage
-  const rim = new THREE.Mesh(
-    new THREE.SphereGeometry(R * 1.002, 40, 28),
-    new THREE.ShaderMaterial({
-      uniforms: {
-        uColor: { value: new THREE.Color('#dff6ff') },
-        uPow: { value: 2.6 },
-        uStr: { value: 0.9 },
-      },
-      vertexShader: RIM_VS,
-      fragmentShader: RIM_FS,
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
-  rim.renderOrder = 7;
-  helmet.add(rim);
-
-  // Specular highlights
-  const hl = (dir, sx, sy, opacity, rot = 0) => {
-    const m = new THREE.Mesh(
-      new THREE.CircleGeometry(1, 28),
-      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity, depthWrite: false, toneMapped: false }),
-    );
-    const n = new THREE.Vector3(...dir).normalize();
-    m.position.copy(n).multiplyScalar(R * 1.008);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-    m.rotateZ(rot);
-    m.scale.set(sx, sy, 1);
-    m.renderOrder = 8;
-    helmet.add(m);
-  };
-  hl([-0.5, 0.52, 0.69], R * 0.36, R * 0.13, 0.85, 0.62);
-  hl([-0.66, 0.2, 0.72], R * 0.06, R * 0.06, 0.9);
-  hl([0.52, -0.5, 0.69], R * 0.24, R * 0.05, 0.35, 0.7);
-
-  // Neck seal ring in the player's colour
-  const seal = new THREE.Mesh(
-    new THREE.TorusGeometry(R * 0.52, R * 0.09, 10, 32),
-    new THREE.MeshStandardMaterial({ color: accent, roughness: 0.35, metalness: 0.2 }),
-  );
-  seal.rotation.x = Math.PI / 2;
-  seal.position.y = -R * 0.86;
-  helmet.add(seal);
-
-  // Perch the chef's own hat (toque, headband, beret, party, crown) on top of the dome
+  // Seat the chef's own hat directly onto the dome normal at the pose's jaunty tilt (zero gap).
   const hat = chefObj.hatMesh;
   if (hat) {
-    if (hatId === 'toque') hat.scale.setScalar(0.95);
-    const probe = new THREE.Group();
-    hat.position.set(0, 0, 0);
-    hat.rotation.set(0, 0, 0);
-    probe.add(hat);
-    probe.updateMatrixWorld(true);
-    const hb = new THREE.Box3().setFromObject(hat);
+    hat.scale.setScalar(1);
     helmet.add(hat);
-    if (hatId === 'headband') {
-      const sink = R * 0.56;
-      hat.position.set(
-        -(hb.min.x + hb.max.x) / 2,
-        sink - hb.min.y,
-        -R * 0.14 - (hb.min.z + hb.max.z) / 2,
-      );
-      hat.rotation.set(-0.28, 0, hatTiltZ * 0.35);
-    } else {
-      const sink = R * 0.79;
-      hat.position.set(
-        -(hb.min.x + hb.max.x) / 2 - Math.sin(hatTiltZ) * R * 0.16,
-        sink - hb.min.y - Math.abs(Math.sin(hatTiltZ)) * R * 0.08,
-        -R * 0.12 - (hb.min.z + hb.max.z) / 2,
-      );
-      hat.rotation.set(hatTiltX, 0, hatTiltZ);
-    }
+    const rx = hatId === 'headband' ? -0.26 : hatTiltX;
+    const rz = hatId === 'headband' ? hatTiltZ * 0.5 : hatId === 'beret' ? hatTiltZ * 1.25 : hatTiltZ;
+    seatHatOnDome(hat, hatId, rx, rz);
   }
   return helmet;
+}
+
+function disposeShowcaseHelmet(helmet, chefObj) {
+  if (!helmet) return;
+  helmet.traverse((o) => {
+    if (!o.isMesh) return;
+    if (chefObj.hatMesh && (o === chefObj.hatMesh || chefObj.hatMesh.children.includes(o))) return;
+    o.geometry?.dispose?.();
+    if (o.material && o.material !== chefObj.faceMat) o.material.dispose?.();
+  });
 }
 
 function levelFeetAndGround(entry, snapGround = false) {
@@ -451,10 +343,9 @@ function poseShowcaseChef(chefObj, poseName, accent, hatId) {
 
   chefObj.root.rotation.set(0, pose.rootRotY, 0);
 
-  // Swap the sculpted head for the signature glass-bubble PFP helmet
+  // Swap the sculpted head for the signature glass-bubble PFP helmet seated directly on the collar
   const helmet = buildShowcaseHelmet(chefObj, accent, hatId, pose.hatTiltZ, pose.hatTiltX);
   helmet.position.copy(chefObj.head.position);
-  helmet.position.y += 0.035;
   helmet.rotation.set(...pose.helmetRot);
   chefObj.head.visible = false;
   chefObj.bodyGroup.add(helmet);
@@ -791,6 +682,7 @@ export class LobbyStage3D {
     if (key !== this.chefKey) {
       this.chefKey = key;
       for (const entry of this.chefs) {
+        disposeShowcaseHelmet(entry.helmet, entry.obj);
         this.duoGroup.remove(entry.obj.root);
       }
       this.chefs = [];

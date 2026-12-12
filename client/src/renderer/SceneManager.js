@@ -48,6 +48,128 @@ const SUNSET_FIGURE_TILT = .30, SUNSET_BUYER_TILT = .24;
 // The Sunset Grill frame its grade and those tilts were fitted to: the 373 x 839 phone reference.
 const SUNSET_FRAME_ASPECT = 373 / 839;
 
+// ---- Chef posing (rendering only; reads the snapshot, never writes it) --------------------------------------------
+// Every blend below is an exponential approach driven by dt, so a pose settles in the same wall-clock time at 30 or
+// 144 fps. The cyclic parts (stride, cut, breath) are phase accumulators advanced by dt and are never low-passed,
+// so they keep their full amplitude. Nothing here allocates per frame.
+const CHEF_TAU = Math.PI * 2;
+const chefDamp = (v, t, up, down, dt) => v + (t - v) * (1 - Math.exp(-dt * (t > v ? up : down)));
+const chefClamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+// Per-frame scratch shared by the two arm chains: stride sine, dash/gait/rest/work weights, the cut height (1 = knife up)
+// and the breathing and spray sine.
+const _CK = { sw: 0, d: 0, g: 0, br: 0, h: 1, rest: 0, ss: 0, bias: -1 };
+
+function poseChefArm(o, m, i) {
+  const K = _CK, arm = i ? o.armR : o.armL, el = o.animatedHands ? o.elbows[i] : null;
+  const s = i ? 1 : -1;                         // rotation.z sign that swings the hand outward
+  const g = K.g, d = K.d, rest = K.rest, h = K.h;
+  // Free arm: a settled hang blended into an opposite-to-the-leg swing that folds at the elbow as the hand comes forward.
+  const fwd = i ? K.sw : -K.sw;
+  const idleX = i ? (K.bias < 0 ? .12 : -.29) - K.br * .05 : (K.bias < 0 ? -.39 : .12) + K.br * .05;
+  let x = idleX + (-fwd * (.55 + .30 * d) - idleX) * g;
+  let z = s * ((i ? .17 : .20) - (i ? .05 : .065) * rest);
+  const flex = .30 + .25 * d;
+  const idleE = -.26 + (((i === 0) === (K.bias < 0) ? -.60 : -.13) + .26) * rest;
+  let ex = idleE + (-flex - Math.max(0, fwd) * flex - idleE) * g;
+  let ey = (i ? -.39 : .29) * rest * (1 - g);
+  let ez = i ? -.11 : .11;
+
+  // Carrying: the forearm comes up level and the upper arm opens out to the side, wider with two dishes, so the
+  // plates sit beside the chest and leave the head portrait and the other plate clear.
+  const c = i ? m.c1 : m.c0;
+  if (c > .001) {
+    const both = i ? m.c0 : m.c1;
+    x += (-.46 - .04 * both - x) * c;
+    z += (s * (.30 + .22 * both) - z) * c;
+    ex += (-.34 - ex) * c;
+    ey += (0 - ey) * c;
+    ez += (-s * (.12 + .10 * both) - ez) * c;
+  }
+  // Chopping: the right hand lifts the knife and drops it on the board; the left hand braces and nudges forward
+  // with each cut.
+  if (m.chop > .001) {
+    const q = m.chop;
+    if (i) { x += (-.80 - .10 * h - x) * q; z += (.04 - z) * q; ex += (-.42 - .78 * h - ex) * q; ez += (0 - ez) * q; }
+    else { x += (-.70 - .04 * (1 - h) - x) * q; z += (-.14 - z) * q; ex += (-.60 - ex) * q; ez += (.12 - ez) * q; }
+    ey += (0 - ey) * q;
+  }
+  // Putting out a fire: both arms forward, sweeping the extinguisher side to side.
+  if (m.ext > .001) {
+    const q = m.ext;
+    x += (-.88 - x) * q; z += (s * (.14 + .09 * K.ss) - z) * q; ex += (-.46 - ex) * q; ey += (0 - ey) * q; ez += (0 - ez) * q;
+  }
+  arm.rotation.x = x; arm.rotation.z = z;
+  if (el) { el.rotation.x = ex; el.rotation.y = ey; el.rotation.z = ez; }
+}
+
+function poseChef(o, c, dt) {
+  const K = _CK;
+  dt = dt > 0 ? Math.min(dt, .1) : 0;
+  const m = o.motion || (o.motion = { ready: false, move: 0, dash: 0, rest: 0, chop: 0, ext: 0, c0: 0, c1: 0, breath: Math.random() * CHEF_TAU, cut: 0, sweep: 0 });
+  const raw = Math.hypot(c.vx || 0, c.vy || 0), speed = raw < 1e3 ? raw : 0;   // NaN fails the compare and reads as still
+  const working = Boolean(c.workingStationId), type = working ? c.workType : null;
+  const hL = Boolean(c.hands?.[0]), hR = Boolean(c.hands?.[1]);
+  const bias = o.hat === 'headband' ? 1 : -1;
+  const tMove = !working && speed > .25 ? Math.min(1, (speed - .2) / .5) : 0;
+  const tDash = c.dashTimer > 0 ? 1 : 0, tRest = !working && !(speed > .25) && !hL && !hR ? 1 : 0;
+  const tChop = type === 'chop' ? 1 : 0, tExt = type === 'extinguish' ? 1 : 0;
+  if (!m.ready) {
+    m.ready = true; m.move = tMove; m.dash = tDash; m.rest = tRest; m.chop = tChop; m.ext = tExt; m.c0 = hL ? 1 : 0; m.c1 = hR ? 1 : 0;
+  } else {
+    m.move = chefDamp(m.move, tMove, 9, 7, dt); m.dash = chefDamp(m.dash, tDash, 16, 7, dt);
+    m.rest = chefDamp(m.rest, tRest, 3.5, 12, dt);          // settles into the stance slowly, leaves it quickly
+    m.chop = chefDamp(m.chop, tChop, 14, 9, dt); m.ext = chefDamp(m.ext, tExt, 9, 7, dt);
+    m.c0 = chefDamp(m.c0, hL ? 1 : 0, 10, 7, dt); m.c1 = chefDamp(m.c1, hR ? 1 : 0, 10, 7, dt);
+  }
+  const g = m.move, d = m.dash, rest = m.rest, ch = m.chop, ex = m.ext;
+  if (g > .01) o.animPhase = (o.animPhase + dt * (12.5 + 5 * d)) % CHEF_TAU;
+  m.breath = (m.breath + dt * 2.8) % CHEF_TAU;
+  m.cut = tChop || ch > .02 ? (m.cut + dt * 24) % CHEF_TAU : 0;
+  m.sweep = (m.sweep + dt * 6.5) % CHEF_TAU;
+
+  const sw = Math.sin(o.animPhase), A = .64 + .16 * d, cAny = Math.max(m.c0, m.c1);
+  // The knife leaves the board gently and comes down fast: skew the phase so the drop takes about 40% of the cycle.
+  const h = .5 + .5 * Math.cos(m.cut + .45 * (1 - Math.cos(m.cut)));
+  K.sw = sw; K.d = d; K.g = g; K.rest = rest; K.h = h; K.bias = bias;
+  K.br = Math.sin(m.breath); K.ss = Math.sin(m.sweep);
+
+  // Body: weight shift at rest, a forward lean that grows with the dash, the hips dropping as the legs reach and
+  // rising as they pass under (so the feet stay close to the floor), and a dip into each cut.
+  // The lean pivots about the hips and the legs counter-rotate by it, so the feet keep their stride and stay on the floor.
+  const b = o.bodyGroup, hipW = b.scale.y * .609;
+  const lean = g * (.05 + .17 * d) * (1 - .4 * cAny) + ch * (.09 + .05 * (1 - h)) + ex * .07;
+  b.position.x = rest * bias * .105 + g * sw * .016;
+  b.position.y = (1 - g) * K.br * .015 + g * .65 * hipW * (Math.cos(A * sw) - 1) * (1 - .35 * cAny) + hipW * (1 - Math.cos(lean));
+  b.position.z = -hipW * Math.sin(lean);
+  b.rotation.x = lean;
+  b.rotation.y = rest * bias * .36 - g * sw * .07 * (1 - .5 * cAny) - ch * .12 + ex * .10 * K.ss;
+  b.rotation.z = rest * bias * .093 + g * sw * .035;
+  o.head.rotation.z = g * sw * .05 + (1 - g) * Math.sin(m.breath * .5) * .03;
+
+  // Legs: tall alternating strides, or the lead-foot stance at rest, or a shoulder-width stance at the board.
+  const idleL = .015 + (bias > 0 ? -.485 : 0) * rest + ch * .09, idleR = .015 + (bias < 0 ? -.485 : 0) * rest - ch * .07;
+  o.legL.rotation.x = idleL + (-sw * A - idleL) * g - lean;
+  o.legR.rotation.x = idleR + (sw * A - idleR) * g - lean;
+  o.legL.rotation.z = rest * (bias < 0 ? .072 : -.31) - ch * .07;
+  o.legR.rotation.z = rest * (bias > 0 ? -.072 : .31) + ch * .07;
+  if (o.animatedHands) {
+    // The knee folds while its leg swings forward under the body (peaking just before it passes), then straightens
+    // for the reach. Morph weights are clamped so the trouser fabric can never extrapolate.
+    const u = Math.cos(o.animPhase + .35), amp = .62 + .16 * d;
+    for (let i = 0; i < 2; i++) {
+      const sf = Math.max(0, i ? -u : u);
+      const idleK = .07 + ((i ? bias < 0 : bias > 0) ? .49 * rest : 0) + .08 * ch;
+      const kneeBend = chefClamp(idleK + (.08 + amp * sf * Math.sqrt(sf) - idleK) * g, .04, .95);
+      o.knees[i].rotation.x = kneeBend;
+      const trouser = o.trousers[i], inf = trouser.morphTargetInfluences, dict = trouser.morphTargetDictionary, flexK = kneeBend / .4;
+      inf[dict.HalfBend] = chefClamp(1 - Math.abs(1 - flexK), 0, 1);
+      inf[dict.FullBend] = chefClamp(flexK - 1, 0, 1);
+    }
+  }
+  poseChefArm(o, m, 0);
+  poseChefArm(o, m, 1);
+}
+
 // A pool of light at the pass cuts into the upper shadows. The lower corners
 // pick up the room's floor color independently of the overhead light.
 function paintEveningGrade(ctx, grade) {
@@ -1069,77 +1191,15 @@ export class SceneManager {
       // Sync held items in Left & Right hands
       syncChefHeldMeshes(obj, c.hands || [null, null]);
 
-      // Procedural brisk strides, arm swing, dash lean, and chopping arm animation!
-      const speed = Math.hypot(c.vx || 0, c.vy || 0);
-      const isWorking = Boolean(c.workingStationId);
-      const moving = speed > 0.25;
-      // A chef settles on the weight-bearing leg and turns one shoulder
-      // forward. Keep locomotion and both held-hand chains in their old frame.
-      const rest=!moving&&!isWorking&&!c.hands?.some(Boolean);
-      const bias=obj.hat==='headband'?1:-1;
-      obj.bodyGroup.position.x=rest?bias*.105:0;
-      obj.bodyGroup.rotation.z=rest?bias*.093:0;
-      obj.bodyGroup.rotation.y=rest?bias*.36:0;
-      // Counterlean over a straight support leg; the other knee opens
-      // out and forward instead of crossing behind the planted shoe.
-      obj.legL.rotation.z=rest?(bias<0?.072:-.31):0;
-      obj.legR.rotation.z=rest?(bias>0?-.072:.31):0;
-      let swing = 0;
-      if (moving) {
-        obj.animPhase += dt * (c.dashTimer > 0 ? 20 : 13);
-        swing = Math.sin(obj.animPhase);
-        obj.bodyGroup.position.y = Math.abs(Math.cos(obj.animPhase)) * 0.055;
-        obj.legL.rotation.x = -swing * 0.62;
-        obj.legR.rotation.x = swing * 0.62;
-        obj.bodyGroup.rotation.x = c.dashTimer > 0 ? 0.18 : 0.07;
-        obj.head.rotation.z = Math.sin(obj.animPhase) * 0.05;
-      } else {
-        obj.animPhase += dt * 3.5;
-        obj.bodyGroup.position.y = Math.sin(obj.animPhase) * 0.015;
-        obj.legL.rotation.x += ((rest && bias>0 ? -.47 : .015)-obj.legL.rotation.x)*.42;
-        obj.legR.rotation.x += ((rest && bias<0 ? -.47 : .015)-obj.legR.rotation.x)*.42;
-        obj.bodyGroup.rotation.x *= 0.8;
-        obj.head.rotation.z = Math.sin(obj.animPhase * 0.5) * 0.03;
-      }
-
-      // Arm posing: raised forward when carrying items, rapid chop when chopping!
-      const holdingL = Boolean(c.hands?.[0]);
-      const holdingR = Boolean(c.hands?.[1]);
-      const idleSwing = Math.sin(obj.animPhase) * 0.05;
-      if (isWorking && c.workType === 'chop') {
-        const chop = Math.sin(performance.now() * 0.032);
-        obj.armR.rotation.x = -1.1 + chop * 0.55;
-        obj.armL.rotation.x = -0.6;
-      } else if (isWorking && c.workType === 'extinguish') {
-        obj.armL.rotation.x = -1.2;
-        obj.armR.rotation.x = -1.2;
-      } else {
-        obj.armL.rotation.x = holdingL ? -1.15 : (moving ? swing * 0.55 : (bias<0?-.39:.12) + idleSwing);
-        obj.armR.rotation.x = holdingR ? -1.15 : (moving ? -swing * 0.55 : (bias<0?.12:-.29) - idleSwing);
-      }
-      // Idle arms hang a little way off the jacket so the dark forearms read clear of the torso.
-      obj.armL.rotation.z = holdingL ? 0.12 : rest?-.135:-.20;
-      obj.armR.rotation.z = holdingR ? -0.12 : rest?.12:.17;
+      // Procedural posing: smoothed, dt-driven gait, carry and work blends (see poseChef above).
+      poseChef(obj, c, dt);
       if (obj.animatedHands) {
         for (let i = 0; i < 2; i++) {
-          const arm = i === 0 ? obj.armL : obj.armR;
-          const held = i === 0 ? holdingL : holdingR;
-          const step = (i === 0 ? swing : -swing);
-          const elbow = obj.elbows[i];
-          elbow.rotation.y=rest?(i?-.39:.29):0;
-          if (held || isWorking) arm.rotation.x *= .62;
-          elbow.rotation.x = held || isWorking ? -.73 : (rest ? ((i===0)===(bias<0)?-.60:-.13) : -.26) - Math.max(0, step) * .32;
-          elbow.rotation.z = held || isWorking ? 0 : (i === 0 ? .11 : -.11);
-          const kneeBend = .07 + (rest && (i ? bias<0 : bias>0) ? .49 : 0) + Math.max(0, -step) * .70;
-          obj.knees[i].rotation.x = kneeBend;
-          const trouser = obj.trousers[i];
-          const flex = kneeBend / .4;
-          trouser.morphTargetInfluences[trouser.morphTargetDictionary.HalfBend] = 1 - Math.abs(1 - flex);
-          trouser.morphTargetInfluences[trouser.morphTargetDictionary.FullBend] = Math.max(0, flex - 1);
-          if (held) {
+          if (c.hands?.[i]) {
             // The glove follows the fitted sleeve. Cancel its full linear
-            // transform at the grip so round dishes keep their proportions.
-            const grip = obj.handAnchors[i];
+            // transform at the grip so round dishes keep their proportions
+            // and stay level whatever the arm, lean or stride is doing.
+            const elbow = obj.elbows[i], grip = obj.handAnchors[i];
             elbow.updateWorldMatrix(true, false);
             grip.matrixAutoUpdate = false;
             grip.matrix.copy(elbow.matrixWorld).invert().multiply(obj.root.matrixWorld)
@@ -1148,7 +1208,6 @@ export class SceneManager {
           }
         }
       }
-
       // Update the gaze and keep the name and optional portrait legible beside the chef.
       updateChefHeadBillboard(obj, this.camera);
 
