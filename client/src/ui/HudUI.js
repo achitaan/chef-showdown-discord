@@ -1,4 +1,6 @@
 import '../styles/arcade-screens.css';
+import '../styles/order-guide.css';
+import { getOrderGuide } from './orderGuide.js';
 import { CALLOUTS, CHEER_EMOTES, UPGRADES, PVP_POWERUPS, getComboInfo } from '@shared/constants.js';
 import { ITEMS, RESTAURANTS, combineItems } from '@shared/recipes.js';
 import { getLevelById } from '@shared/levels.js';
@@ -198,6 +200,10 @@ export class HudUI {
       if (!el) return;
       e.preventDefault();
       e.stopPropagation();
+      if (e.pointerType === 'touch') {
+        this._pointerPos = null;
+        this.hoveredCustId = null;
+      }
       const custId = Number(el.dataset.custId);
       if (Number.isFinite(custId)) {
         this.selectedCustId = custId;
@@ -1012,7 +1018,12 @@ export class HudUI {
       activeHoverId = hitId;
     }
 
-    let popoverBubble = null;
+    // Keyboard focus takes priority. Otherwise keep other tickets previewable
+    // on hover without changing the selected customer or action queue.
+    const previewOther = this.focusedCustId == null && activeHoverId != null && activeHoverId !== expandedCustId;
+    const guide = previewOther ? null : getOrderGuide(state, meForTeam, expandedCustId);
+    const guidedBubble = guide && laidOut.find(b => b.item.id === expandedCustId);
+    let popoverBubble = guidedBubble || null;
     for (let i = 0; i < laidOut.length; i++) {
       const b = laidOut[i];
       const { cust, servable, ratio, mood, icons, delivery, anchorX } = b.item;
@@ -1020,14 +1031,14 @@ export class HudUI {
       const hiddenCount = b.compactChip && icons.length > 1 ? icons.length - 1 : 0;
       const modeClass = b.layoutMode === 'tight' ? 'tight' : b.layoutMode === 'grid2' ? 'grid2' : b.layoutMode === 'chip' ? 'chip-mode' : '';
       const isHovered = activeHoverId === cust.id;
-      if (isHovered) popoverBubble = b;
+      if (isHovered && !guidedBubble) popoverBubble = b;
       const ariaLabel = icons.map((it) => `${it.wild ? 'Any dish' : (ITEMS[it.itemId]?.name || it.itemId)}${it.qty > 1 ? ` x${it.qty}` : ''}${it.served ? ' (served)' : ''}`).join(', ');
       if (b.lift > 8) {
         // Subtle stem connecting a lifted bubble down to its customer's head (behind lower bubbles)
         parts.push(`<div class="cb-stem" style="left:${anchorX.toFixed(1)}px;top:${(b.by - 8).toFixed(1)}px;height:${(b.lift + 6).toFixed(1)}px"></div>`);
       }
       parts.push(`
-        <div class="cust-bubble ${mood} ${cust.vip ? 'vip' : ''} ${delivery ? 'delivery' : ''} ${servable ? 'tap' : ''} ${b.lift > 8 ? 'lifted' : ''} ${modeClass} ${b.expanded ? 'expanded' : ''} ${isHovered ? 'hovered' : ''}" data-cust-id="${cust.id}" ${servable ? `data-ticket-cust="${cust.id}"` : ''} tabindex="0" role="button" aria-label="Order: ${esc(ariaLabel)}" aria-expanded="${b.expanded ? 'true' : 'false'}" style="left:${b.bx.toFixed(1)}px;top:${b.by.toFixed(1)}px;--tail-x:${b.tailPct.toFixed(1)}%;--cb-s:${b.scale}">
+        <div class="cust-bubble ${mood} ${cust.vip ? 'vip' : ''} ${delivery ? 'delivery' : ''} ${servable ? 'tap' : ''} ${b.lift > 8 ? 'lifted' : ''} ${modeClass} ${b.expanded ? 'expanded' : ''} ${isHovered ? 'hovered' : ''}" data-cust-id="${cust.id}" ${servable ? `data-ticket-cust="${cust.id}"` : ''} tabindex="0" role="button" aria-label="Order: ${esc(ariaLabel)}" ${b === guidedBubble ? 'aria-describedby="order-guide"' : ''} aria-expanded="${b.expanded ? 'true' : 'false'}" style="left:${b.bx.toFixed(1)}px;top:${b.by.toFixed(1)}px;--tail-x:${b.tailPct.toFixed(1)}%;--cb-s:${b.scale}">
           ${patienceRing(ratio, 'cb-ring')}
           ${cust.vip ? '<span class="cb-vip">VIP</span>' : ''}
           ${delivery ? `<span class="cb-vip cb-mult">${cust.valueMult || 5}x</span>` : ''}
@@ -1055,7 +1066,24 @@ export class HudUI {
     if (popoverBubble) {
       const { cust, ratio, icons, delivery } = popoverBubble.item;
       const totalItems = cust.items?.length || icons.reduce((sum, it) => sum + (it.qty || 1), 0);
-      const pos = computePopoverPosition(popoverBubble, icons.length, delivery, vw, vh);
+      // The guide uses one additional three-column row in the popover solver.
+      const pos = computePopoverPosition(popoverBubble, icons.length + (guidedBubble ? 3 : 0), delivery, vw, vh);
+      let guideHtml = '';
+      if (guidedBubble) {
+        pos.width = Math.min(258, vw - 12);
+        pos.left = Math.max(6, Math.min(vw - pos.width - 6, popoverBubble.bx - pos.width / 2));
+        const { dish, remaining, hint, ready } = guide;
+        const need = remaining.length ? `Need ${remaining.join(' + ')}` : dish && !hint ? 'Check prep stations' : '';
+        const held = ready.length === 1 ? getItemShort(ready[0]) : `${ready.length} dishes`;
+        guideHtml = `
+          <div class="order-guide" id="order-guide">
+            <div>${dish ? `<b>${esc(getItemShort(dish))}</b> ` : ''}${esc(need)}</div>
+            <div class="order-guide-route">
+              ${ready.length ? `<b>${esc(held)} in hand</b>` : ''}
+              ${hint ? `<span>${esc(hint)}</span>` : ''}
+            </div>
+          </div>`;
+      }
       const popTitle = delivery
         ? `DELIVERY ${cust.valueMult || 5}x`
         : cust.vip
@@ -1082,6 +1110,7 @@ export class HudUI {
               </div>
             `).join('')}
           </div>
+          ${guideHtml}
         </div>
       `);
     }

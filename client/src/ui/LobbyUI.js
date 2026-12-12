@@ -1,5 +1,8 @@
 import '@fontsource/lilita-one';
 import '../styles/lobby-home.css';
+import '../styles/versus-ready.css';
+import { versusReady } from './versusReady.js';
+import { captureLobbyFocus, restoreLobbyFocus } from './lobbyFocus.js';
 import { CHEF_SPECIES, CHEF_HATS, GAME_MODES } from '@shared/constants.js';
 import { RESTAURANT_LIST, RESTAURANTS, ITEMS } from '@shared/recipes.js';
 import {
@@ -272,6 +275,13 @@ export class LobbyUI {
     const pickerShowdown = picker?.kind === 'showdown';
     const pickerOvercooked = picker?.kind === 'overcooked';
 
+    // New web rooms default to Score Attack. Request the chosen stage once,
+    // then wait for the room settings before enabling team management or start.
+    if (inRoom && picker?.creatingVersus) {
+      delete picker.creatingVersus;
+      if (isHost) this._switchShowdownMode('versus_shared', settings, pass, localSettings.stageId);
+    }
+
     // The mode whose stages are on screen: the host browses freely; guests follow the host's settings
     const showdownViewMode = pickerShowdown
       ? (isHost ? picker.mode : (settingsIsShowdown ? settings.mode : picker.mode))
@@ -392,6 +402,17 @@ export class LobbyUI {
     );
     const lockedCta = pickerShowdown && activeStage && !activeStageUnlocked;
     const versusUnlocked = getShowdownStagesForMode('versus_shared').some((s) => isStageUnlocked(s.id, pass.xp, pass));
+    const readiness = versusReady({
+      mode: pickerShowdown ? showdownViewMode : settings.mode,
+      lobby, isHost, locked: !activeStageUnlocked, pending: pendingSwitch,
+    });
+    const teamSummary = readiness && inRoom ? `
+      <div class="lh-versus-ready" role="status">
+        <span class="lh-team red">Chili ${readiness.chili}/4</span>
+        <span class="lh-team blue">Berry ${readiness.berry}/4</span>
+        <span class="lh-versus-hint">${readiness.hint || '1–4 chefs per team'}</span>
+      </div>` : '';
+    const startAction = pickerShowdown && readiness ? readiness.action : 'start-game';
     let startText;
     if (inRoom && !isHost) startText = `Waiting for ${esc(hostName)}…`;
     else if (pendingSwitch) startText = 'Getting ready…';
@@ -399,9 +420,11 @@ export class LobbyUI {
       startText = activeStage.mode === 'versus_shared' && !versusUnlocked
         ? `${icon('lock')} Play Score Attack first`
         : `${icon('lock')} ${activeStage.unlock.xp.toLocaleString()} XP`;
-    } else if (pickerShowdown) startText = `${inRoom ? 'Start' : 'Play'} ${esc(activeKitchen?.name || 'stage')}`;
+    } else if (startAction === 'play-with-friends') startText = 'Play with Friends';
+    else if (startAction === 'manage-teams') startText = 'Manage Teams';
+    else if (pickerShowdown) startText = `${inRoom ? 'Start' : 'Play'} ${esc(activeKitchen?.name || 'stage')}`;
     else startText = `${inRoom ? 'Start' : 'Play'} LV ${activeLevel?.number || 1}`;
-    const startDisabled = (inRoom && !isHost) || lockedCta || pendingSwitch;
+    const startDisabled = (inRoom && !isHost) || lockedCta || pendingSwitch || !startAction;
 
     // ---------- HOME: TOP LEFT PLAYER BADGE ----------
     const xpPct = Math.max(0, Math.min(100, (player.xpIntoLevel / player.xpPerLevel) * 100));
@@ -628,9 +651,10 @@ export class LobbyUI {
           <footer class="lh-picker-foot">
             <div class="lh-pick-info">${infoLine}</div>
             <div class="lh-start-wrap">
-              <button class="lh-start ${lockedCta ? 'is-locked' : ''} ${inRoom && !isHost ? 'is-waiting' : ''}" data-action="start-game" ${startDisabled ? 'disabled' : ''}><span>${startText}</span></button>
+              <button class="lh-start ${lockedCta ? 'is-locked' : ''} ${inRoom && !isHost ? 'is-waiting' : ''}" data-action="${startAction || 'start-game'}" ${startDisabled ? 'disabled' : ''}><span>${startText}</span></button>
               <button class="lh-watch" data-action="cycle-duration" title="${durTitle}" ${durDisabled ? 'disabled' : ''}><span>${durLabel}</span></button>
             </div>
+            ${teamSummary}
           </footer>
         </section>`;
     } else if (pickerOvercooked) {
@@ -798,8 +822,11 @@ export class LobbyUI {
                   <button class="lh-btn gold" data-action="join-room" ${!connected ? 'disabled' : ''}>Join</button>
                 </div>
               </div>
-              <p class="lh-note">Play solo straight from a mode, or create a room and share the code (up to 8 chefs and 7 spectators).</p>
+              <p class="lh-note">${startAction === 'play-with-friends'
+                ? 'Create a room and share the code, or join a friend. Versus needs 1–4 chefs on each team.'
+                : 'Play solo straight from a mode, or create a room and share the code (up to 8 chefs and 7 spectators).'}</p>
             ` : `
+              ${teamSummary}
               <div class="lh-roster">
                 ${lobby.members.map((m) => `
                   <div class="lh-roster-item ${m.id === ctx.myPlayerId ? 'is-me' : ''}" title="${esc(m.name)}${m.role === 'spectator' ? ' (watching)' : ''}">
@@ -825,6 +852,7 @@ export class LobbyUI {
     this._pickerIntro = false;
     this._pickAnimKey = null;
 
+    const focusSnapshot = captureLobbyFocus(this.root);
     this.root.innerHTML = `
       <div class="lh ${intro ? 'intro' : ''} ${picker ? 'has-picker' : ''} ${settingsIsShowdown ? 'section-showdown' : 'section-overcooked'}" data-lobby-section="${settingsIsShowdown ? 'showdown' : 'overcooked'}">
         <div class="lh-embers" aria-hidden="true">${EMBERS.map(([x, y, s, o, d]) => `<i style="--ex:${x}%;--ey:${y}%;--es:${s}px;--eo:${o};--ed:${d}s"></i>`).join('')}</div>
@@ -860,6 +888,7 @@ export class LobbyUI {
       this._focusPicker = false;
       this.root.querySelector('.lh-back')?.focus({ preventScroll: true });
     }
+    restoreLobbyFocus(this.root, focusSnapshot);
   }
 
   _switchToOvercooked(settings) {
@@ -869,9 +898,9 @@ export class LobbyUI {
   }
 
   // Switch to a Chef Showdown mode; returns false when no stage of that mode is open yet (browse only).
-  _switchShowdownMode(mode, settings, pass) {
+  _switchShowdownMode(mode, settings, pass, preferredStageId = settings.stageId) {
     const stages = getShowdownStagesForMode(mode);
-    const unlocked = stages.find((s) => s.id === settings.stageId && isStageUnlocked(s.id, pass.xp, pass))
+    const unlocked = stages.find((s) => s.id === preferredStageId && isStageUnlocked(s.id, pass.xp, pass))
       || stages.find((s) => isStageUnlocked(s.id, pass.xp, pass));
     if (!unlocked) {
       if (mode === 'versus_shared') this.h.onNotify?.('Play a Score Attack to unlock Versus (5 Server XP needed).');
@@ -1060,7 +1089,7 @@ export class LobbyUI {
         if (act === 'open-chef') {
           this.drawer = this.drawer === 'chef' ? null : 'chef';
           this._rerender();
-        } else if (act === 'open-crew') {
+        } else if (act === 'open-crew' || act === 'play-with-friends' || act === 'manage-teams') {
           this.drawer = this.drawer === 'crew' ? null : 'crew';
           this._rerender();
         } else if (act === 'close-picker') {
@@ -1075,15 +1104,17 @@ export class LobbyUI {
           const durs = [90, 150, 180];
           const next = durs[(durs.indexOf(settings.duration) + 1) % durs.length];
           this.h.onUpdateSettings?.({ duration: next });
-        } else if (act === 'create-room') this.h.onCreateRoom?.();
-        else if (act === 'join-room' && this.joinCodeDraft.trim()) this.h.onJoinRoom?.(this.joinCodeDraft.trim());
+        } else if (act === 'create-room') {
+          if (this.picker?.mode === 'versus_shared') this.picker.creatingVersus = true;
+          this.h.onCreateRoom?.();
+        } else if (act === 'join-room' && this.joinCodeDraft.trim()) this.h.onJoinRoom?.(this.joinCodeDraft.trim());
         else if (act === 'leave-room') this.h.onLeaveRoom?.();
         else if (act === 'invite-activity') this.h.onInviteActivity?.();
         else if (act === 'join-activity') this.h.onJoinActivity?.();
         else if (act === 'copy-invite') this.h.onCopyInvite?.();
         else if (act === 'switch-team') this.h.onSwitchTeam?.();
         else if (act === 'toggle-role') this.h.onToggleRole?.();
-        else if (act === 'start-game') this.h.onStartGame?.();
+        else if (act === 'start-game' && isHost && !btn.disabled) this.h.onStartGame?.();
         else if (act === 'toggle-music') this.h.onToggleMusic?.();
         else if (act === 'toggle-sfx') this.h.onToggleSfx?.();
         else if (act === 'open-recipes') {

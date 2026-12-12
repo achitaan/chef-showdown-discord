@@ -1,0 +1,31 @@
+.cb-popover .order-guide {
+  margin-top: 5px;
+  border-top: 1px dashed rgba(30, 36, 48, .32);
+  padding-top: 3px;
+  color: var(--ink);
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.15;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.order-guide b {
+  color: #006557;
+  font-weight: 900;
+}
+
+.order-guide .order-guide-route {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.order-guide .order-guide-route span {
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: #ffe991;
+  font-family: var(--font-display);
+}

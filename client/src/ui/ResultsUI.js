@@ -31,6 +31,23 @@ function esc(str) {
 function cash(score) {
   return `$${Math.max(0, Number(score) || 0).toLocaleString()}`;
 }
+function matchSummary(state, showdown, playerXp, guildXp, unlocked) {
+  const teams = state.isVersus || state.hasTeams;
+  const winning = state.winner === 'red' ? 'Chili wins!' : state.winner === 'blue' ? 'Berry wins!' : 'Kitchen tie!';
+  const stars = Math.max(0, Math.min(3, Number(state.starsEarned) || 0));
+  return `
+    <h1>${teams ? winning : cash(state.teams?.coop?.score)}</h1>
+    <div class="res-final-score">
+      ${teams ? `<span>Chili ${cash(state.teams?.red?.score)}</span><span>Berry ${cash(state.teams?.blue?.score)}</span>`
+        : `<span>Round ${esc(state.round || state.wave || 1)}</span>`}
+      ${!teams && !showdown ? `<span class="res-earned-stars" aria-label="${stars} stars earned">${'★'.repeat(stars)}<i>${'★'.repeat(3 - stars)}</i></span>` : ''}
+    </div>
+    ${showdown && (playerXp > 0 || guildXp > 0) ? `<div class="res-xp-pill">
+      ${playerXp > 0 ? `<span>+${playerXp.toLocaleString()} Player XP</span>` : ''}
+      ${guildXp > 0 ? `<span>+${guildXp.toLocaleString()} Server XP</span>` : ''}
+    </div>` : ''}
+    ${unlocked.length ? `<div class="res-new-unlock">Unlocked: ${esc(unlocked.map(r => r.shortName).join(' + '))}</div>` : ''}`;
+}
 // Sunday 00:00 UTC reset, matching server/leaderboard.js weeklyStart().
 function weekStart(now = new Date()) {
   const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
@@ -220,14 +237,20 @@ export class ResultsUI {
               <span class="res-logo-showdown">SHOWDOWN</span>
             </div>
           </header>
-          <main class="res-weekly">
-            <div class="res-panel-heading"><span class="res-star-emblem">${STAR_ICON}</span><h2>WEEKLY LEADERBOARD</h2></div>
-            <time class="res-week-clock" title="Resets every Sunday at midnight UTC${stageInfo ? ` · ${esc(stageInfo.name)}` : ''}">${countdown()}</time>
-            <div class="res-board-view"></div>
-            <footer class="res-board-actions">
-              <button class="res-pill back" data-res="lobby">Back</button>
-              ${isHost ? `<button class="res-pill" data-res="play-again">Play</button>${this.nextLevel ? `<button class="res-pill next" data-res="next-level" title="${esc(this.nextLevel.name)}">Next LV</button>` : ''}` : '<span class="res-host-wait">Waiting for host…</span>'}
-            </footer>
+          <main class="res-recap">
+            <section class="res-ticket" aria-label="Match result">
+              ${matchSummary(state, showdown, earnedPlayerXp, earnedGuildXp, rawUnlocked)}
+              <footer class="res-board-actions">
+                <button class="res-pill back" data-res="lobby">Lobby</button>
+                ${isHost ? `<button class="res-pill" data-res="play-again">Play again</button>${this.nextLevel ? `<button class="res-pill next" data-res="next-level" title="${esc(this.nextLevel.name)}">Next level</button>` : ''}` : '<span class="res-host-wait">Waiting for host…</span>'}
+              </footer>
+            </section>
+            <section class="res-weekly">
+              <div class="res-panel-heading"><span class="res-star-emblem">${STAR_ICON}</span><h2>WEEKLY LEADERBOARD</h2></div>
+              <time class="res-week-clock" title="Resets every Sunday at midnight UTC${stageInfo ? ` · ${esc(stageInfo.name)}` : ''}">${countdown()}</time>
+              <div class="res-board-view"></div>
+              ${state.mvpAwards?.length ? '<button class="res-view-toggle" data-res="toggle-awards"></button>' : ''}
+            </section>
           </main>
           <aside class="res-unlocks" aria-label="Server unlocks">
             <div class="res-panel-heading">
@@ -248,16 +271,13 @@ export class ResultsUI {
                 </div>
               </div>
               <div class="res-unlock-bottom">
-                ${rawUnlocked.length ? `
-                  <div class="res-new-unlock" title="Unlocked this match">🎉 NEW: ${esc(rawUnlocked.map((r) => r.shortName).join(' + '))}</div>
-                ` : ''}
                 <div class="res-unlock-progress" role="progressbar" title="${pass.xp.toLocaleString()} Server XP · ${unlockedCount}/${TOTAL_PASS_REWARDS} unlocked" aria-label="Server XP toward next unlock" aria-valuenow="${Math.round(prog.pct)}" aria-valuemax="100">
                   <i style="width:${prog.pct.toFixed(1)}%"></i>
                   <span>${pass.next ? `${pass.next.xpToGo.toLocaleString()} XP to go` : `All unlocked! (${pass.xp.toLocaleString()} XP)`}</span>
                 </div>
                 <div class="res-unlock-footer-row">
-                  <span class="res-server-xp-chip" title="Total Server XP (${unlockedCount}/${TOTAL_PASS_REWARDS} unlocked)">⚡ ${pass.xp.toLocaleString()} XP</span>
-                  <button class="res-pill" data-res="view-unlocks">View</button>
+                  <span class="res-server-xp-chip" title="Total Server XP (${unlockedCount}/${TOTAL_PASS_REWARDS} unlocked)">${pass.xp.toLocaleString()} Server XP</span>
+                  <button class="res-pill" data-res="view-unlocks">View unlocks</button>
                 </div>
               </div>
             </div>
@@ -350,16 +370,12 @@ export class ResultsUI {
     const guildStatus = !this.data ? 'Loading this week’s scores…'
       : rank ? `Your guild is #${rank} ${this.data.allTime ? 'overall' : 'this week'}!`
         : this.data.allTime ? 'Your guild is not in the overall list yet' : 'Your guild is not in the list yet';
-    const showdown = isShowdownMode(state.mode);
-    const stars = Math.max(0, Math.min(3, Number(state.starsEarned) || 0));
-    const winning = state.winner === 'red' ? 'CHILI WINS!' : state.winner === 'blue' ? 'BERRY WINS!' : 'KITCHEN TIE!';
-    const teamsMode = state.isVersus || state.hasTeams;
-    const run = teamsMode ? winning : `RUN ${cash(state.teams?.coop?.score)} · R${state.round || state.wave || 1}`;
-    const sideScore = teamsMode ? `${cash(state.teams?.red?.score)}–${cash(state.teams?.blue?.score)}` : '';
     const awards = state.mvpAwards || [];
-    const xpBadge = showdown && this.earnedPlayerXp > 0
-      ? `<span class="res-xp-pill" title="Player &amp; Server XP earned">+${this.earnedPlayerXp} XP</span>`
-      : '';
+    const toggle = this.root.querySelector('[data-res="toggle-awards"]');
+    if (toggle) {
+      toggle.textContent = this.view === 'awards' ? 'Show rankings' : 'Show awards';
+      toggle.setAttribute('aria-pressed', String(this.view === 'awards'));
+    }
     const podium = [3, 1, 2].map((n) => {
       const entry = rows[n - 1];
       return `<div class="res-podium-step rank-${n} ${own(entry) ? 'own' : ''}" title="${esc(entry?.name || 'No score yet')}">
@@ -378,11 +394,6 @@ export class ResultsUI {
     }).join('');
     host.innerHTML = `
       <div class="res-mini-podium" aria-label="Top three guilds">${podium}</div>
-      <div class="res-run-strip">
-        <span title="${esc(sideScore || run)}">${esc(run)}</span>
-        ${teamsMode ? `<small>${esc(sideScore)}</small>${xpBadge}` : showdown ? xpBadge : `<span class="res-earned-stars" aria-label="${stars} stars earned">${'★'.repeat(stars)}<i>${'★'.repeat(3 - stars)}</i></span>`}
-        ${awards.length ? `<button class="res-view-toggle" data-res="toggle-awards" aria-pressed="${this.view === 'awards'}">${this.view === 'awards' ? 'Board' : 'Awards'}</button>` : ''}
-      </div>
       <div class="res-guild-ribbon"><span>${MEDAL_ICON}</span><strong>${esc(guildStatus)}</strong></div>
       ${this.view === 'awards' && awards.length ? `<div class="res-awards-list">${awards.map((a) =>
         `<div class="res-award"><span>${esc(a.icon)}</span><div><b>${esc(a.title)}</b><small>${esc(a.chefName)} · ${esc(a.value)}</small></div></div>`
